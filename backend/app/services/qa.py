@@ -1,12 +1,13 @@
 import json
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Protocol
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.adapters.llm import DISPOSITIONS, LLMError
-from app.models import IngestionAttempt, Review
+from app.models import IngestionAttempt, QAExchange, Review
 from app.repositories.reviews import get_active_reviews_for_target
 from app.repositories.targets import get_target_for_owner
 
@@ -35,6 +36,7 @@ class QAResult:
 
     ``status`` is ``answered``, ``insufficient_evidence`` or ``declined``.
     ``evidence`` holds only reviews that were supplied for this question.
+    ``exchange_id`` and ``created_at`` identify the persisted QAExchange row (S3-006).
     """
 
     status: str
@@ -44,6 +46,8 @@ class QAResult:
     target_name: str = ""
     reviews_total: int = 0
     evidence: tuple[Review, ...] = field(default=())
+    exchange_id: int | None = None
+    created_at: datetime | None = None
 
 
 INSUFFICIENT_EVIDENCE_ANSWER = (
@@ -193,6 +197,39 @@ def _parse_model_reply(
     return status, answer.strip(), tuple(evidence)
 
 
+def _persist_qa_exchange(
+    session: Session,
+    *,
+    target_id: int,
+    question: str,
+    status: str,
+    answer: str,
+    reviews_used: int,
+    reviews_total: int,
+    evidence: tuple[Review, ...],
+) -> QAExchange:
+    """Persist a completed Q&A exchange for an already-authorized AnalysisTarget.
+
+    Satisfies S3-006 (S3-BR-009, S3-BR-010):
+    - Associates the persisted record directly with `target_id`.
+    - Stores `evidence_review_ids` as stable integer references rather than
+      duplicating full review text.
+    """
+    exchange = QAExchange(
+        target_id=target_id,
+        question_text=question.strip(),
+        status=status,
+        answer_text=answer,
+        reviews_used=reviews_used,
+        reviews_total=reviews_total,
+        evidence_review_ids=[review.id for review in evidence],
+    )
+    session.add(exchange)
+    session.commit()
+    session.refresh(exchange)
+    return exchange
+
+
 def answer_question(
     session: Session,
     owner_id: int,
@@ -225,6 +262,16 @@ def answer_question(
     reviews = get_active_reviews_for_target(session, target.id)
 
     if not reviews or not _has_successful_ingestion(session, target.id):
+        exchange = _persist_qa_exchange(
+            session,
+            target_id=target.id,
+            question=question,
+            status="insufficient_evidence",
+            answer=INSUFFICIENT_EVIDENCE_ANSWER,
+            reviews_used=0,
+            reviews_total=len(reviews),
+            evidence=(),
+        )
         return QAResult(
             status="insufficient_evidence",
             answer=INSUFFICIENT_EVIDENCE_ANSWER,
@@ -232,6 +279,8 @@ def answer_question(
             reviews_used=0,
             target_name=target.name,
             reviews_total=len(reviews),
+            exchange_id=exchange.id,
+            created_at=exchange.created_at,
         )
 
     # The list is newest first, so this keeps the most recent reviews.
@@ -258,6 +307,17 @@ def answer_question(
     else:
         status, answer, evidence = _parse_model_reply(raw, context)
 
+    exchange = _persist_qa_exchange(
+        session,
+        target_id=target.id,
+        question=question,
+        status=status,
+        answer=answer,
+        reviews_used=len(context),
+        reviews_total=len(reviews),
+        evidence=evidence,
+    )
+
     return QAResult(
         status=status,
         answer=answer,
@@ -266,4 +326,6 @@ def answer_question(
         target_name=target.name,
         reviews_total=len(reviews),
         evidence=evidence,
+        exchange_id=exchange.id,
+        created_at=exchange.created_at,
     )

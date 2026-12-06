@@ -103,3 +103,39 @@ class IngestionAttempt(Base):
         DateTime, server_default=func.now(), nullable=False
     )
     completed_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class QAExchange(Base):
+    """A persisted ReviewLens question and response owned through an AnalysisTarget.
+
+    Satisfies S3-006 (S3-BR-009, S3-BR-010):
+    - Associates every question/response pair with the active
+        AnalysisTarget (`target_id`),which transitively enforces per-user
+        ownership (`AnalysisTarget.owner_id`).
+    - Stores stable `evidence_review_ids` references rather than duplicating review text
+    - Indexed on `(target_id, id)` so S3-007 can restore
+        Q&A history in exact creation order.
+    """
+
+    __tablename__ = "qa_exchanges"
+    __table_args__ = (Index("ix_qa_exchanges_target_id_id", "target_id", "id"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    target_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("analysis_targets.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    question_text: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    answer_text: Mapped[str] = mapped_column(Text, nullable=False)
+    reviews_used: Mapped[int] = mapped_column(default=0, nullable=False)
+    reviews_total: Mapped[int] = mapped_column(default=0, nullable=False)
+    # Stable references to Review.id rows in the
+    # active target's dataset (S3-006 guidance).
+    evidence_review_ids: Mapped[list[int]] = mapped_column(
+        JSON, default=list, nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, server_default=func.now(), nullable=False
+    )
