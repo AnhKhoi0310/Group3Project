@@ -301,6 +301,8 @@ export default function TargetWorkspacePage() {
 
   const displayStatus = getDisplayStatus(busy, attempt);
   const isProcessing = busy || attempt?.status === "processing";
+  const hasExistingDataset =
+    attempt !== null || (typeof reviewCount === "number" && reviewCount > 0);
   const platformLabel = PLATFORM_LABELS[target.platform] ?? target.platform;
   const closeChat = () => setChat((current) => ({ ...current, open: false }));
 
@@ -409,7 +411,13 @@ export default function TargetWorkspacePage() {
             </p>
 
             <Button onClick={collect} disabled={isProcessing}>
-              {isProcessing ? "Collecting reviews…" : "Collect reviews"}
+              {isProcessing
+                ? hasExistingDataset
+                  ? "Re-ingesting reviews…"
+                  : "Collecting reviews…"
+                : hasExistingDataset
+                  ? "Re-ingest reviews"
+                  : "Collect reviews"}
             </Button>
 
             {ingestError && <ErrorMessage message={ingestError} />}

@@ -317,6 +317,90 @@ describe("TargetWorkspacePage review collection", () => {
     );
     expect(screen.queryByText(/secret-sql/)).not.toBeInTheDocument();
   });
+
+  // S3-009 / S3-BR-014: re-ingesting an existing target refreshes dataset without creating a second target
+  it("offers 'Re-ingest reviews' when a dataset already exists and updates the workspace on re-ingestion", async () => {
+    let latestAttempt: unknown = RESULT_SUCCEEDED;
+    let currentSummary: ReviewSummary = POPULATED_SUMMARY;
+    const api = createFakeApi();
+
+    api.request.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        latestAttempt = {
+          attempt_id: 2,
+          target_id: 1,
+          status: "succeeded",
+          reviews_found: 2,
+          reviews_skipped: 0,
+        };
+        currentSummary = {
+          ...POPULATED_SUMMARY,
+          review_count: 6,
+        };
+        return latestAttempt;
+      }
+      if (path.endsWith("/ingestions/latest")) {
+        return latestAttempt;
+      }
+      if (path.endsWith("/summary")) {
+        return currentSummary;
+      }
+      if (path.endsWith("/reviews")) {
+        return [];
+      }
+      return TARGET;
+    });
+
+    renderPage(api);
+
+    const reingestButton = await screen.findByRole("button", {
+      name: "Re-ingest reviews",
+    });
+    expect(reingestButton).toBeEnabled();
+    expect(await screen.findByTestId("summary-review-count")).toHaveTextContent(
+      "4",
+    );
+
+    fireEvent.click(reingestButton);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("summary-review-count")).toHaveTextContent("6");
+    });
+    expect(screen.getByText(/Found 2 reviews\./)).toBeVisible();
+    expect(api.request).toHaveBeenCalledWith("/api/targets/1/ingestions", {
+      method: "POST",
+    });
+  });
+
+  // S3-009 / S3-BR-014: failed re-ingestion preserves existing dataset
+  it("preserves existing review summary when re-ingestion fails", async () => {
+    const api = apiWithState(
+      RESULT_SUCCEEDED,
+      async () => {
+        throw new ApiError(
+          429,
+          "ingestion_provider_quota",
+          "We've reached our review collection limit for now. Please try again later.",
+        );
+      },
+      POPULATED_SUMMARY,
+    );
+
+    renderPage(api);
+
+    expect(await screen.findByTestId("summary-review-count")).toHaveTextContent(
+      "4",
+    );
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Re-ingest reviews" }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "We've reached our review collection limit for now.",
+    );
+    expect(screen.getByTestId("summary-review-count")).toHaveTextContent("4");
+  });
 });
 
 describe("TargetWorkspacePage review summary", () => {

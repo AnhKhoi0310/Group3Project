@@ -210,6 +210,7 @@ def start_ingestion(
             target_id=target.id,
             source_platform=target.platform,
             reviews=outcome.reviews,
+            is_complete_dataset=outcome.is_complete_dataset,
         )
         completed = complete_attempt(
             session,
