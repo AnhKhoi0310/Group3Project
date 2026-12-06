@@ -1,4 +1,5 @@
 import logging
+from datetime import datetime
 from functools import lru_cache
 from typing import Annotated
 
@@ -95,6 +96,7 @@ class EvidenceRead(BaseModel):
 
 
 class AnswerRead(BaseModel):
+    id: int | None = None
     target_id: int
     target_name: str
     status: str
@@ -102,6 +104,7 @@ class AnswerRead(BaseModel):
     reviews_used: int
     reviews_total: int
     evidence: list[EvidenceRead]
+    created_at: datetime | None = None
 
 
 @lru_cache
@@ -162,6 +165,7 @@ def ask_question(
         ) from None
 
     return AnswerRead(
+        id=result.exchange_id,
         target_id=result.target_id,
         target_name=result.target_name,
         status=result.status,
@@ -169,4 +173,5 @@ def ask_question(
         reviews_used=result.reviews_used,
         reviews_total=result.reviews_total,
         evidence=[EvidenceRead.model_validate(review) for review in result.evidence],
+        created_at=result.created_at,
     )
