@@ -230,6 +230,80 @@ def _persist_qa_exchange(
     return exchange
 
 
+@dataclass(frozen=True)
+class QAExchangeRecord:
+    """A persisted Q&A exchange with its resolved supporting reviews (S3-007)."""
+
+    id: int
+    target_id: int
+    question: str
+    status: str
+    answer: str
+    reviews_used: int
+    reviews_total: int
+    evidence: tuple[Review, ...]
+    created_at: datetime
+
+
+def list_qa_history(
+    session: Session,
+    owner_id: int,
+    target_id: int,
+) -> list[QAExchangeRecord]:
+    """Return persisted Q&A exchanges for an owned target in creation order.
+
+    Satisfies S3-007 (S3-BR-010, S3-BR-011, S3-BR-013):
+    - Enforces per-user ownership via ``get_target_for_owner`` before reading.
+    - Orders exchanges chronologically (oldest first) so history restores cleanly.
+    - Resolves ``evidence_review_ids`` against the active target's reviews,
+      gracefully ignoring any IDs whose underlying review no longer exists.
+    """
+    target = get_target_for_owner(
+        session,
+        target_id=target_id,
+        owner_id=owner_id,
+    )
+    if target is None:
+        raise TargetNotFoundError(
+            "The target does not exist or is not owned by this user."
+        )
+
+    exchanges = list(
+        session.scalars(
+            select(QAExchange)
+            .where(QAExchange.target_id == target.id)
+            .order_by(QAExchange.id.asc())
+        ).all()
+    )
+    if not exchanges:
+        return []
+
+    reviews = get_active_reviews_for_target(session, target.id)
+    reviews_by_id = {review.id: review for review in reviews}
+
+    history: list[QAExchangeRecord] = []
+    for exchange in exchanges:
+        resolved_evidence = tuple(
+            reviews_by_id[review_id]
+            for review_id in (exchange.evidence_review_ids or [])
+            if isinstance(review_id, int) and review_id in reviews_by_id
+        )
+        history.append(
+            QAExchangeRecord(
+                id=exchange.id,
+                target_id=exchange.target_id,
+                question=exchange.question_text,
+                status=exchange.status,
+                answer=exchange.answer_text,
+                reviews_used=exchange.reviews_used,
+                reviews_total=exchange.reviews_total,
+                evidence=resolved_evidence,
+                created_at=exchange.created_at,
+            )
+        )
+    return history
+
+
 def answer_question(
     session: Session,
     owner_id: int,

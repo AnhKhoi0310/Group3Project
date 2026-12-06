@@ -1,4 +1,5 @@
 // Sprint 2: S2-020 chat readiness and S2-009 chat interactions.
+// Sprint 3: S3-007 Q&A history mount call compatibility.
 // Search a story ID (for example S2-016) to find its tests. Map: docs/testing.md
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { ApiError } from "../api/client";
@@ -35,6 +36,16 @@ function renderPanel(
   props: Partial<Parameters<typeof QuestionPanel>[0]> = {},
   api = createFakeApi(),
 ) {
+  if (!api.request.getMockImplementation()) {
+    api.request.mockImplementation(
+      async (_path: string, init?: RequestInit) => {
+        if (!init?.method || init.method === "GET") {
+          return [];
+        }
+        return answer();
+      },
+    );
+  }
   render(
     <QuestionPanel
       api={api}
@@ -45,6 +56,20 @@ function renderPanel(
     />,
   );
   return api;
+}
+
+function mockPostSequence(
+  api: ReturnType<typeof createFakeApi>,
+  steps: Array<() => Promise<unknown>>,
+) {
+  let postIndex = 0;
+  api.request.mockImplementation(async (_path: string, init?: RequestInit) => {
+    if (!init?.method || init.method === "GET") {
+      return [];
+    }
+    const step = steps[postIndex++];
+    return step ? step() : answer();
+  });
 }
 
 const input = () => screen.getByLabelText("Your question");
@@ -69,7 +94,10 @@ describe("QuestionPanel readiness (S2-020)", () => {
     );
 
     expect(onCollect).toHaveBeenCalledTimes(1);
-    expect(api.request).not.toHaveBeenCalled();
+    expect(api.request).not.toHaveBeenCalledWith(
+      "/api/targets/1/questions",
+      expect.objectContaining({ method: "POST" }),
+    );
   });
 
   // S2-020: questions stay off while collecting
@@ -127,7 +155,10 @@ describe("QuestionPanel readiness (S2-020)", () => {
       screen.queryByRole("list", { name: "What ReviewLens can answer" }),
     ).not.toBeInTheDocument();
 
-    expect(api.request).not.toHaveBeenCalled();
+    expect(api.request).not.toHaveBeenCalledWith(
+      "/api/targets/1/questions",
+      expect.objectContaining({ method: "POST" }),
+    );
   });
 });
 
@@ -135,7 +166,7 @@ describe("QuestionPanel interactions", () => {
   // S2-009: a suggested question asks in one click
   it("asks a suggested question with one click", async () => {
     const api = createFakeApi();
-    api.request.mockResolvedValue(answer());
+    mockPostSequence(api, [async () => answer()]);
     renderPanel({}, api);
 
     fireEvent.click(
@@ -156,12 +187,15 @@ describe("QuestionPanel interactions", () => {
   // S2-009: Enter asks; Shift+Enter adds a line
   it("asks with Enter and keeps Shift+Enter for new lines", async () => {
     const api = createFakeApi();
-    api.request.mockResolvedValue(answer());
+    mockPostSequence(api, [async () => answer()]);
     renderPanel({}, api);
     fireEvent.change(input(), { target: { value: "What about the crust?" } });
 
     fireEvent.keyDown(input(), { key: "Enter", shiftKey: true });
-    expect(api.request).not.toHaveBeenCalled();
+    expect(api.request).not.toHaveBeenCalledWith(
+      "/api/targets/1/questions",
+      expect.objectContaining({ method: "POST" }),
+    );
 
     fireEvent.keyDown(input(), { key: "Enter" });
 
@@ -184,9 +218,10 @@ describe("QuestionPanel interactions", () => {
   // S2-009: questions list in order and can be cleared
   it("lists questions in conversation order and can clear them", async () => {
     const api = createFakeApi();
-    api.request
-      .mockResolvedValueOnce(answer({ answer: "First answer." }))
-      .mockResolvedValueOnce(answer({ answer: "Second answer." }));
+    mockPostSequence(api, [
+      async () => answer({ answer: "First answer." }),
+      async () => answer({ answer: "Second answer." }),
+    ]);
     renderPanel({}, api);
 
     fireEvent.click(
@@ -210,15 +245,16 @@ describe("QuestionPanel interactions", () => {
   // S2-009: a service failure is its own outcome, with Try again
   it("shows a service failure as its own outcome and retries it", async () => {
     const api = createFakeApi();
-    api.request
-      .mockRejectedValueOnce(
-        new ApiError(
+    mockPostSequence(api, [
+      async () => {
+        throw new ApiError(
           503,
           "qa_unavailable",
           "ReviewLens can't reach its AI service.",
-        ),
-      )
-      .mockResolvedValueOnce(answer());
+        );
+      },
+      async () => answer(),
+    ]);
     renderPanel({}, api);
 
     fireEvent.click(
@@ -235,17 +271,19 @@ describe("QuestionPanel interactions", () => {
       await screen.findByText("People love the crispy crust."),
     ).toBeVisible();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(api.request).toHaveBeenCalledTimes(2);
+    expect(api.request).toHaveBeenCalledTimes(3);
   });
 
   // S2-009: a rejected question is put back for editing
   it("puts the question back when the server rejects it", async () => {
     const api = createFakeApi();
-    api.request.mockRejectedValue(
-      new ApiError(422, "validation_error", "Fix it.", {
-        question: "Use 1000 characters or fewer.",
-      }),
-    );
+    mockPostSequence(api, [
+      async () => {
+        throw new ApiError(422, "validation_error", "Fix it.", {
+          question: "Use 1000 characters or fewer.",
+        });
+      },
+    ]);
     renderPanel({}, api);
     fireEvent.change(input(), { target: { value: "Too long question" } });
 
@@ -263,7 +301,7 @@ describe("QuestionPanel interactions", () => {
     const writeText = vi.fn(async () => {});
     Object.assign(navigator, { clipboard: { writeText } });
     const api = createFakeApi();
-    api.request.mockResolvedValue(answer());
+    mockPostSequence(api, [async () => answer()]);
     renderPanel({}, api);
     fireEvent.click(
       screen.getByRole("button", { name: SUGGESTED_QUESTIONS[0] }),
@@ -287,7 +325,7 @@ describe("QuestionPanel interactions", () => {
       text: `Cited review ${id}`,
       image_urls: [],
     }));
-    api.request.mockResolvedValue(answer({ evidence }));
+    mockPostSequence(api, [async () => answer({ evidence })]);
     renderPanel({}, api);
     fireEvent.click(
       screen.getByRole("button", { name: SUGGESTED_QUESTIONS[0] }),
@@ -307,7 +345,7 @@ describe("QuestionPanel interactions", () => {
   // Photos: a cited review's photo opens full size
   it("opens a cited review's photo full size", async () => {
     const api = createFakeApi();
-    api.request.mockResolvedValue(answer());
+    mockPostSequence(api, [async () => answer()]);
     renderPanel({}, api);
     fireEvent.click(
       screen.getByRole("button", { name: SUGGESTED_QUESTIONS[0] }),
@@ -327,17 +365,16 @@ describe("QuestionPanel interactions", () => {
   // S2-012, S2-014: each outcome has its own icon and label
   it("marks declined and insufficient-evidence outcomes with icons and labels", async () => {
     const api = createFakeApi();
-    api.request
-      .mockResolvedValueOnce(
+    mockPostSequence(api, [
+      async () =>
         answer({ status: "declined", answer: "Out of scope.", evidence: [] }),
-      )
-      .mockResolvedValueOnce(
+      async () =>
         answer({
           status: "insufficient_evidence",
           answer: "No info.",
           evidence: [],
         }),
-      );
+    ]);
     renderPanel({}, api);
 
     fireEvent.click(

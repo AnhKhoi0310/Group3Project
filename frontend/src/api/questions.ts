@@ -13,6 +13,7 @@ export interface EvidenceReview {
 }
 
 export interface QuestionAnswer {
+  id?: number;
   target_id: number;
   target_name: string;
   status: AnswerStatus;
@@ -20,6 +21,22 @@ export interface QuestionAnswer {
   reviews_used: number;
   reviews_total: number;
   evidence: EvidenceReview[];
+  created_at?: string;
+}
+
+export interface PersistedQuestionExchange extends QuestionAnswer {
+  id: number;
+  question: string;
+  created_at: string;
+}
+
+export function listQuestionHistory(
+  api: ApiClient,
+  targetId: string,
+): Promise<PersistedQuestionExchange[]> {
+  return api.request<PersistedQuestionExchange[]>(
+    `/api/targets/${encodeURIComponent(targetId)}/questions`,
+  );
 }
 
 export function askQuestion(

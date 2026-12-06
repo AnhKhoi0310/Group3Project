@@ -14,7 +14,12 @@ from app.config import get_settings
 from app.db import get_session
 from app.errors import ApiError
 from app.models import User
-from app.services.qa import LLMClient, TargetNotFoundError, answer_question
+from app.services.qa import (
+    LLMClient,
+    TargetNotFoundError,
+    answer_question,
+    list_qa_history,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -107,6 +112,18 @@ class AnswerRead(BaseModel):
     created_at: datetime | None = None
 
 
+class QuestionHistoryRead(BaseModel):
+    id: int
+    target_id: int
+    question: str
+    status: str
+    answer: str
+    reviews_used: int
+    reviews_total: int
+    evidence: list[EvidenceRead]
+    created_at: datetime
+
+
 @lru_cache
 def _claude_client(api_key: str, model: str) -> ClaudeClient:
     return ClaudeClient(api_key=api_key, model=model)
@@ -121,6 +138,52 @@ def get_llm_client() -> LLMClient:
     return _claude_client(
         settings.anthropic_api_key.get_secret_value(), settings.llm_model
     )
+
+
+@router.get("/{target_id}/questions", response_model=list[QuestionHistoryRead])
+def get_question_history(
+    target_id: int,
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_session)],
+) -> list[QuestionHistoryRead]:
+    """Return persisted Q&A history for an owned target in creation order."""
+    try:
+        records = list_qa_history(
+            session,
+            owner_id=user.id,
+            target_id=target_id,
+        )
+    except TargetNotFoundError:
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND,
+            "target_not_found",
+            "We couldn't find that target. It may not exist or you may not have "
+            "access.",
+        ) from None
+    except SQLAlchemyError:
+        logger.exception("Could not load Q&A history for target %s", target_id)
+        raise ApiError(
+            status.HTTP_500_INTERNAL_SERVER_ERROR,
+            "unexpected",
+            "Something went wrong on our side. Please try again.",
+        ) from None
+
+    return [
+        QuestionHistoryRead(
+            id=record.id,
+            target_id=record.target_id,
+            question=record.question,
+            status=record.status,
+            answer=record.answer,
+            reviews_used=record.reviews_used,
+            reviews_total=record.reviews_total,
+            evidence=[
+                EvidenceRead.model_validate(review) for review in record.evidence
+            ],
+            created_at=record.created_at,
+        )
+        for record in records
+    ]
 
 
 @router.post("/{target_id}/questions", response_model=AnswerRead)
