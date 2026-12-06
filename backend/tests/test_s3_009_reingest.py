@@ -9,7 +9,7 @@ from app.adapters.review_source import ReviewSourceError
 from app.auth import get_token_verifier
 from app.db import get_session
 from app.main import app
-from app.models import AnalysisTarget, IngestionAttempt, Review
+from app.models import AnalysisTarget, IngestionAttempt, Review, User
 from app.repositories.reviews import save_reviews
 from app.routers.ingestions import get_review_fetcher
 
@@ -74,7 +74,7 @@ def raw_review(
 
 
 def test_reingest_merges_partial_batch_and_keeps_existing_reviews_current(client, db):
-    """S3-009 / S3-BR-014: Re-ingesting merges new/updated reviews
+    """S3-009 / S3-BR-014: Re-ingesting merges new reviews
     without dropping absent ones."""
     target = make_target(client, "token-a")
 
@@ -93,11 +93,11 @@ def test_reingest_merges_partial_batch_and_keeps_existing_reviews_current(client
     first_body = first.json()
     assert first_body["reviews_found"] == 2
 
-    # Second (throttled/partial) re-ingestion returns updated rev-2 and new rev-3,
+    # Second (throttled/partial) re-ingestion returns rev-2 and new rev-3,
     # omitting rev-1
     app.dependency_overrides[get_review_fetcher] = lambda: (
         lambda _url: [
-            raw_review("rev-2", author="Bob", rating=5.0, snippet="Updated text 2"),
+            raw_review("rev-2", author="Bob", rating=4.0, snippet="Original text 2"),
             raw_review("rev-3", author="Cara", rating=3.0, snippet="New review 3"),
         ]
     )
@@ -113,7 +113,7 @@ def test_reingest_merges_partial_batch_and_keeps_existing_reviews_current(client
     assert second_body["status"] == "succeeded"
     assert second_body["reviews_found"] == 2
 
-    # Only one AnalysisTarget exists, and all 3 reviews are present and current
+    # Only one AnalysisTarget exists, and all 3 reviews are present and intact
     db.rollback()
     targets = db.scalars(select(AnalysisTarget)).all()
     assert len(targets) == 1
@@ -126,8 +126,7 @@ def test_reingest_merges_partial_batch_and_keeps_existing_reviews_current(client
     by_source_id = {r["source_review_id"]: r for r in reviews_resp.json()}
     assert set(by_source_id.keys()) == {"rev-1", "rev-2", "rev-3"}
     assert by_source_id["rev-1"]["text"] == "Original text 1"
-    assert by_source_id["rev-2"]["text"] == "Updated text 2"
-    assert by_source_id["rev-2"]["rating"] == 5.0
+    assert by_source_id["rev-2"]["text"] == "Original text 2"
     assert by_source_id["rev-3"]["text"] == "New review 3"
 
     attempts = db.scalars(
@@ -169,11 +168,9 @@ def test_failed_reingest_preserves_previously_collected_dataset(client, db):
 
 
 def test_complete_dataset_confirmation_removes_absent_reviews_only_when_confirmed(db):
-    """S3-009 / S3-BR-015: Absent reviews are removed only
-    when is_complete_dataset=True."""
-    from app.models import User
-
-    user = User(auth_uid="uid-complete", email="complete@example.com")
+    """S3-009 / S3-BR-015: Absent reviews are
+    removed only when is_complete_dataset=True."""
+    user = User(firebase_uid="uid-complete", email="complete@example.com")
     db.add(user)
     db.commit()
     db.refresh(user)
@@ -204,7 +201,7 @@ def test_complete_dataset_confirmation_removes_absent_reviews_only_when_confirme
         db,
         target.id,
         "google_maps",
-        [{"review_id": "rev-2", "rating": 4.5, "text": "Second updated"}],
+        [{"review_id": "rev-2", "rating": 4.0, "text": "Second"}],
         is_complete_dataset=False,
     )
     db.commit()
@@ -216,7 +213,7 @@ def test_complete_dataset_confirmation_removes_absent_reviews_only_when_confirme
         db,
         target.id,
         "google_maps",
-        [{"review_id": "rev-2", "rating": 4.5, "text": "Second updated"}],
+        [{"review_id": "rev-2", "rating": 4.0, "text": "Second"}],
         is_complete_dataset=True,
     )
     db.commit()

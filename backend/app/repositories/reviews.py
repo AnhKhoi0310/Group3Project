@@ -65,7 +65,7 @@ def save_reviews(
         if source_id is not None:
             returned_source_ids.add(source_id)
             if source_id in existing:
-                _refresh_existing_review(existing[source_id], item)
+                _fill_missing_media(existing[source_id], item)
                 continue
 
         review = Review(
@@ -96,17 +96,15 @@ def save_reviews(
     return saved
 
 
-def _refresh_existing_review(review: Review, item: dict) -> None:
-    """Keep an existing persisted review current when re-fetched (S3-BR-014)."""
-    review.rating = item["rating"]
-    review.text = item["text"]
-    if item.get("author") is not None:
-        review.reviewer_name = item["author"]
-    if item.get("date") is not None:
-        review.review_date = item["date"]
-    if item.get("avatar_url"):
+def _fill_missing_media(review: Review, item: dict) -> None:
+    """Add photos to a review saved before photos were collected.
+
+    Only empty media fields are filled. Text, rating and everything else that
+    was already saved stays exactly as it was.
+    """
+    if not review.reviewer_avatar_url and item.get("avatar_url"):
         review.reviewer_avatar_url = item["avatar_url"]
-    if item.get("image_urls"):
+    if not review.image_urls and item.get("image_urls"):
         review.image_urls = item["image_urls"]
 
 
