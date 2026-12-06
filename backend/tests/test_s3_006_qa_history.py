@@ -122,7 +122,7 @@ def test_answered_question_persists_exchange_and_evidence_ids(client, db):
     assert isinstance(body["id"], int)
     assert body["created_at"] is not None
 
-    db.expire_all()
+    db.rollback()
     stored = db.scalars(
         select(QAExchange).where(QAExchange.target_id == target["id"])
     ).all()
@@ -150,7 +150,7 @@ def test_declined_and_insufficient_evidence_questions_also_persist(client, db):
     assert r_empty.status_code == 200
     assert r_empty.json()["status"] == "insufficient_evidence"
 
-    db.expire_all()
+    db.rollback()
     rows = db.scalars(
         select(QAExchange).where(QAExchange.target_id == empty_target["id"])
     ).all()
@@ -172,7 +172,7 @@ def test_failed_llm_call_does_not_persist_incomplete_exchange(client, db):
     )
 
     assert response.status_code == 504
-    db.expire_all()
+    db.rollback()
     stored = db.scalars(
         select(QAExchange).where(QAExchange.target_id == target["id"])
     ).all()
@@ -192,7 +192,7 @@ def test_cross_user_question_is_denied_and_persists_nothing(client, db):
     )
 
     assert response.status_code == 404
-    db.expire_all()
+    db.rollback()
     stored = db.scalars(
         select(QAExchange).where(QAExchange.target_id == target_a["id"])
     ).all()
