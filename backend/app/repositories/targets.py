@@ -1,7 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import AnalysisTarget
+from app.models import AnalysisTarget, IngestionAttempt, Review
 
 
 def create_target(
@@ -39,6 +39,99 @@ def list_targets_for_owner(session: Session, owner_id: int) -> list[AnalysisTarg
         .order_by(AnalysisTarget.created_at.desc(), AnalysisTarget.id.desc())
     )
     return list(session.scalars(query).all())
+
+
+def rename_target_for_owner(
+    session: Session, target_id: int, owner_id: int, name: str
+) -> AnalysisTarget | None:
+    """Change only the display name of an owned analysis (S3-002).
+
+    The source URL, reviews, ingestion history and Q&A are never touched.
+    """
+    target = get_target_for_owner(session, target_id, owner_id)
+    if target is None:
+        return None
+    target.name = name
+    session.commit()
+    return target
+
+
+def delete_target_for_owner(session: Session, target_id: int, owner_id: int) -> bool:
+    """Delete an owned analysis (S3-005). Returns False if it isn't the owner's.
+
+    The database cascades the delete to the analysis's reviews and ingestion
+    attempts (ON DELETE CASCADE), so nothing is left behind.
+    """
+    target = get_target_for_owner(session, target_id, owner_id)
+    if target is None:
+        return False
+    session.delete(target)
+    session.commit()
+    return True
+
+
+REVIEW_COPY_FIELDS = (
+    "source_review_id",
+    "source_platform",
+    "reviewer_name",
+    "rating",
+    "text",
+    "review_date",
+    "reviewer_avatar_url",
+    "image_urls",
+    "created_at",
+)
+ATTEMPT_COPY_FIELDS = (
+    "status",
+    "reviews_found",
+    "reviews_skipped",
+    "failure_category",
+    "started_at",
+    "completed_at",
+)
+
+
+def copy_target_for_owner(
+    session: Session, target_id: int, owner_id: int, name: str
+) -> AnalysisTarget | None:
+    """Save As (S3-003): copy an owned analysis under a new name.
+
+    The copy is a new analysis with its own id. It starts with copies of the
+    source's current reviews and ingestion history, so its summary, review
+    list and Q&A match the original. Q&A history is not copied. Everything is
+    written in one transaction, so a failure leaves no partial copy.
+    """
+    source = get_target_for_owner(session, target_id, owner_id)
+    if source is None:
+        return None
+
+    copy = AnalysisTarget(
+        owner_id=owner_id,
+        name=name,
+        platform=source.platform,
+        source_url=source.source_url,
+    )
+    session.add(copy)
+    session.flush()
+
+    reviews = session.scalars(select(Review).where(Review.target_id == source.id))
+    for review in reviews:
+        fields = {field: getattr(review, field) for field in REVIEW_COPY_FIELDS}
+        if fields["image_urls"] is not None:
+            fields["image_urls"] = list(fields["image_urls"])
+        session.add(Review(target_id=copy.id, **fields))
+
+    attempts = session.scalars(
+        select(IngestionAttempt)
+        .where(IngestionAttempt.target_id == source.id)
+        .order_by(IngestionAttempt.id)
+    )
+    for attempt in attempts:
+        fields = {field: getattr(attempt, field) for field in ATTEMPT_COPY_FIELDS}
+        session.add(IngestionAttempt(target_id=copy.id, **fields))
+
+    session.commit()
+    return copy
 
 
 def update_target_for_owner(

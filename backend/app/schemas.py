@@ -86,6 +86,27 @@ class TargetCreate(BaseModel):
         return value
 
 
+ANALYSIS_NAME_REQUIRED = "Enter a name for this analysis."
+
+
+class AnalysisRename(BaseModel):
+    """Rename body (S3-002). Only the display name can change here."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    name: str
+
+    @field_validator("name")
+    @classmethod
+    def check_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError(ANALYSIS_NAME_REQUIRED)
+        if len(value) > MAX_NAME_LENGTH:
+            raise ValueError(f"Use {MAX_NAME_LENGTH} characters or fewer.")
+        return value
+
+
 class TargetUpdate(BaseModel):
     """Partial update body. Ownership and platform are never client-controlled."""
 

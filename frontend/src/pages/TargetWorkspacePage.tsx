@@ -8,6 +8,9 @@ import {
 } from "../api/ingestions";
 import { getTarget, type AnalysisTarget } from "../api/targets";
 import { useAuth } from "../auth/AuthContext";
+import AnalysisActions from "../components/AnalysisActions";
+import AnalysisName from "../components/AnalysisName";
+import AnalysisSidebar from "../components/AnalysisSidebar";
 import Button from "../components/Button";
 import ChatDock, { clampWidth, DEFAULT_WIDTH } from "../components/ChatDock";
 import ErrorMessage from "../components/ErrorMessage";
@@ -175,8 +178,12 @@ export default function TargetWorkspacePage() {
   const { targetId } = useParams();
   const location = useLocation();
 
-  const justCreated =
-    (location.state as { created?: boolean } | null)?.created === true;
+  const navState = location.state as {
+    created?: boolean;
+    copiedFrom?: string;
+  } | null;
+  const justCreated = navState?.created === true;
+  const copiedFrom = navState?.copiedFrom;
 
   const [target, setTarget] = useState<AnalysisTarget | null>(null);
   const [error, setError] = useState("");
@@ -299,6 +306,14 @@ export default function TargetWorkspacePage() {
 
   return (
     <div className="lg:flex lg:items-start lg:gap-6">
+      <aside className="hidden w-56 shrink-0 lg:sticky lg:top-6 lg:block">
+        <AnalysisSidebar
+          api={api}
+          activeTargetId={target.id}
+          refreshKey={target.name}
+        />
+      </aside>
+
       <div className="min-w-0 flex-1 space-y-6">
         <div className="grid gap-6 xl:grid-cols-2">
           <div className="space-y-4 rounded-lg border border-slate-200 bg-white p-6">
@@ -310,7 +325,7 @@ export default function TargetWorkspacePage() {
                 Back to your targets
               </Link>
 
-              <h1 className="mt-2 text-2xl font-semibold">{target.name}</h1>
+              <AnalysisName api={api} target={target} onRenamed={setTarget} />
 
               <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
                 <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-medium text-slate-700">
@@ -329,6 +344,8 @@ export default function TargetWorkspacePage() {
                 </a>
               </p>
             </div>
+
+            <AnalysisActions api={api} target={target} />
 
             <TargetSwitcher
               api={api}
@@ -351,6 +368,16 @@ export default function TargetWorkspacePage() {
             className="rounded-lg border border-slate-200 bg-white p-4 text-slate-700"
           >
             Target created. It is saved to your account.
+          </p>
+        )}
+
+        {copiedFrom && (
+          <p
+            role="status"
+            className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-emerald-900"
+          >
+            Saved as a separate analysis. The original, {copiedFrom}, is
+            unchanged.
           </p>
         )}
 
