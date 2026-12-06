@@ -67,6 +67,9 @@ function mockPostSequence(
     if (!init?.method || init.method === "GET") {
       return [];
     }
+    if (init.method === "DELETE") {
+      return undefined;
+    }
     const step = steps[postIndex++];
     return step ? step() : answer();
   });
@@ -237,9 +240,17 @@ describe("QuestionPanel interactions", () => {
     expect(results[0]).toHaveTextContent("First answer.");
     expect(results[1]).toHaveTextContent("Second answer.");
 
-    fireEvent.click(screen.getByRole("button", { name: "Clear questions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear Q&A history" }));
 
+    expect(
+      await screen.findByText(
+        /I've read the 3 Google Maps reviews of Joe's Pizza/,
+      ),
+    ).toBeVisible();
     expect(screen.queryByTestId("qa-result")).not.toBeInTheDocument();
+    expect(api.request).toHaveBeenCalledWith("/api/targets/1/questions", {
+      method: "DELETE",
+    });
   });
 
   // S2-009: a service failure is its own outcome, with Try again

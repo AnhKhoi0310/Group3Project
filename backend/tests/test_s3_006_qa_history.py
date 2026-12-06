@@ -314,3 +314,111 @@ def test_get_question_history_denies_cross_user_access(client, db):
     )
     assert response.status_code == 404
     assert response.json()["code"] == "target_not_found"
+
+
+def test_delete_question_history_clears_exchanges_without_touching_target_or_reviews(
+    client, db
+):
+    """S3-008 / S3-BR-012: Clearing Q&A history removes only QAExchange rows."""
+    target = make_target(client, "token-a", name="Cafe To Clear")
+    reviews = seed_reviews(db, target["id"])
+
+    app.dependency_overrides[get_llm_client] = lambda: FakeLLM(
+        json.dumps(
+            {
+                "disposition": "answered",
+                "answer": "Great coffee and pastries.",
+                "evidence_review_ids": [reviews[0].id],
+            }
+        )
+    )
+    asked = client.post(
+        f"/api/targets/{target['id']}/questions",
+        json={"question": "How is the coffee?"},
+        headers=bearer("token-a"),
+    )
+    assert asked.status_code == 200
+
+    # Clear Q&A history
+    delete_resp = client.delete(
+        f"/api/targets/{target['id']}/questions",
+        headers=bearer("token-a"),
+    )
+    assert delete_resp.status_code == 204
+    assert delete_resp.content == b""
+
+    # Verify Q&A history is now empty
+    history_resp = client.get(
+        f"/api/targets/{target['id']}/questions",
+        headers=bearer("token-a"),
+    )
+    assert history_resp.status_code == 200
+    assert history_resp.json() == []
+
+    # Verify target, source_url, reviews, and ingestion attempt
+    # remain intact (S3-BR-012)
+    target_resp = client.get(
+        f"/api/targets/{target['id']}",
+        headers=bearer("token-a"),
+    )
+    assert target_resp.status_code == 200
+    assert target_resp.json()["name"] == "Cafe To Clear"
+    assert target_resp.json()["source_url"] == target["source_url"]
+
+    reviews_resp = client.get(
+        f"/api/targets/{target['id']}/reviews",
+        headers=bearer("token-a"),
+    )
+    assert reviews_resp.status_code == 200
+    assert len(reviews_resp.json()) == len(reviews)
+
+    ingestion_resp = client.get(
+        f"/api/targets/{target['id']}/ingestions/latest",
+        headers=bearer("token-a"),
+    )
+    assert ingestion_resp.status_code == 200
+    assert ingestion_resp.json()["status"] == "succeeded"
+
+
+def test_delete_question_history_enforces_ownership_and_auth(client, db):
+    """S3-008: Unauthenticated requests return 401 and
+    User B gets 404 without clearing User A."""
+    target_a = make_target(client, "token-a", name="User A Protected Cafe")
+    reviews = seed_reviews(db, target_a["id"])
+
+    app.dependency_overrides[get_llm_client] = lambda: FakeLLM(
+        json.dumps(
+            {
+                "disposition": "answered",
+                "answer": "User A private answer.",
+                "evidence_review_ids": [reviews[0].id],
+            }
+        )
+    )
+    asked = client.post(
+        f"/api/targets/{target_a['id']}/questions",
+        json={"question": "Private question?"},
+        headers=bearer("token-a"),
+    )
+    assert asked.status_code == 200
+
+    # Unauthenticated delete rejected with 401
+    unauth_resp = client.delete(f"/api/targets/{target_a['id']}/questions")
+    assert unauth_resp.status_code == 401
+
+    # Cross-user delete rejected with 404
+    cross_resp = client.delete(
+        f"/api/targets/{target_a['id']}/questions",
+        headers=bearer("token-b"),
+    )
+    assert cross_resp.status_code == 404
+    assert cross_resp.json()["code"] == "target_not_found"
+
+    # User A's history is still untouched
+    history_resp = client.get(
+        f"/api/targets/{target_a['id']}/questions",
+        headers=bearer("token-a"),
+    )
+    assert history_resp.status_code == 200
+    assert len(history_resp.json()) == 1
+    assert history_resp.json()[0]["answer"] == "User A private answer."

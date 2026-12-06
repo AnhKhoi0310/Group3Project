@@ -9,6 +9,7 @@ import {
 import { ApiError, type ApiClient } from "../api/client";
 import {
   askQuestion,
+  clearQuestionHistory,
   listQuestionHistory,
   type QuestionAnswer,
 } from "../api/questions";
@@ -231,6 +232,7 @@ export default function QuestionPanel({
   const [entries, setEntries] = useState<Entry[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [historyError, setHistoryError] = useState("");
+  const [clearingHistory, setClearingHistory] = useState(false);
   const [copied, setCopied] = useState<number | null>(null);
   const [photos, setPhotos] = useState<{ list: Photo[]; index: number } | null>(
     null,
@@ -341,6 +343,24 @@ export default function QuestionPanel({
     void run(entry.id, entry.question);
   }
 
+  async function clearHistory() {
+    if (asking || clearingHistory) return;
+    setClearingHistory(true);
+    setHistoryError("");
+    try {
+      await clearQuestionHistory(api, targetId);
+      setEntries([]);
+    } catch (caught) {
+      setHistoryError(
+        caught instanceof ApiError
+          ? caught.message
+          : "Couldn't clear Q&A history right now. Please try again.",
+      );
+    } finally {
+      setClearingHistory(false);
+    }
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault();
     ask(question);
@@ -395,11 +415,11 @@ export default function QuestionPanel({
           {entries.length > 0 && (
             <button
               type="button"
-              disabled={asking}
-              onClick={() => setEntries([])}
+              disabled={asking || clearingHistory}
+              onClick={() => void clearHistory()}
               className="rounded-md px-2 py-1 text-xs text-slate-600 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50"
             >
-              Clear questions
+              {clearingHistory ? "Clearing history…" : "Clear Q&A history"}
             </button>
           )}
           {onClose && (

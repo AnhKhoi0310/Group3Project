@@ -39,6 +39,18 @@ export function listQuestionHistory(
   );
 }
 
+export function clearQuestionHistory(
+  api: ApiClient,
+  targetId: string,
+): Promise<void> {
+  return api.request<void>(
+    `/api/targets/${encodeURIComponent(targetId)}/questions`,
+    {
+      method: "DELETE",
+    },
+  );
+}
+
 export function askQuestion(
   api: ApiClient,
   targetId: string,
