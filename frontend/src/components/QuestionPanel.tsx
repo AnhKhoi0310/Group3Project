@@ -7,7 +7,11 @@ import {
   type KeyboardEvent,
 } from "react";
 import { ApiError, type ApiClient } from "../api/client";
-import { askQuestion, type QuestionAnswer } from "../api/questions";
+import {
+  askQuestion,
+  listQuestionHistory,
+  type QuestionAnswer,
+} from "../api/questions";
 import Avatar from "./Avatar";
 import Button from "./Button";
 import PhotoLightbox, { type Photo } from "./PhotoLightbox";
@@ -203,10 +207,8 @@ function Evidence({
 }
 
 /**
- * A chat about the active target's reviews, built to fill a side column.
- * Messages read top to bottom and scroll on their own; the question box stays
- * at the bottom. The parent renders it with key={targetId}, so switching
- * targets always starts a new, empty conversation.
+ *switching targets restores that target's saved conversation 
+ instead of leaking prior target context
  */
 export default function QuestionPanel({
   api,
@@ -227,6 +229,8 @@ export default function QuestionPanel({
   const [question, setQuestion] = useState("");
   const [fieldError, setFieldError] = useState("");
   const [entries, setEntries] = useState<Entry[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(true);
+  const [historyError, setHistoryError] = useState("");
   const [copied, setCopied] = useState<number | null>(null);
   const [photos, setPhotos] = useState<{ list: Photo[]; index: number } | null>(
     null,
@@ -237,6 +241,49 @@ export default function QuestionPanel({
   const unavailable = reviewCount === null;
   const ready = !collecting && !checking && !noReviews && !unavailable;
   const asking = entries.some((entry) => entry.pending);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoadingHistory(true);
+    setHistoryError("");
+
+    listQuestionHistory(api, targetId)
+      .then((records) => {
+        if (cancelled) return;
+        const restored: Entry[] = records.map((record) => ({
+          id: record.id,
+          question: record.question,
+          pending: false,
+          result: record,
+        }));
+        const maxId = records.reduce(
+          (highest, record) => Math.max(highest, record.id),
+          0,
+        );
+        nextId.current = Math.max(nextId.current, maxId + 1);
+        setEntries((current) => {
+          const restoredIds = new Set(restored.map((item) => item.id));
+          const inFlightOrNew = current.filter(
+            (item) => !restoredIds.has(item.id),
+          );
+          return [...restored, ...inFlightOrNew];
+        });
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setHistoryError("Previous Q&A history couldn't be loaded.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoadingHistory(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [api, targetId]);
 
   useEffect(() => {
     endOfMessages.current?.scrollIntoView?.({
@@ -446,7 +493,22 @@ export default function QuestionPanel({
           </p>
         )}
 
-        {ready && entries.length === 0 && (
+        {loadingHistory && entries.length === 0 && (
+          <p className="text-sm text-slate-600">
+            Loading saved Q&amp;A history…
+          </p>
+        )}
+
+        {historyError && (
+          <p
+            role="status"
+            className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800"
+          >
+            {historyError}
+          </p>
+        )}
+
+        {ready && !loadingHistory && entries.length === 0 && (
           <div className="flex gap-2">
             <BotMark />
             <div className="rounded-2xl rounded-tl-sm border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm">

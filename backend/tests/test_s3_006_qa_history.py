@@ -197,3 +197,120 @@ def test_cross_user_question_is_denied_and_persists_nothing(client, db):
         select(QAExchange).where(QAExchange.target_id == target_a["id"])
     ).all()
     assert stored == []
+
+
+def test_get_question_history_restores_exchanges_in_creation_order(client, db):
+    """S3-007 / S3-BR-010, S3-BR-011: Restore prior Q&A in chronological order."""
+    target = make_target(client, "token-a")
+    reviews = seed_reviews(db, target["id"])
+
+    # Ask first question
+    app.dependency_overrides[get_llm_client] = lambda: FakeLLM(
+        json.dumps(
+            {
+                "disposition": "answered",
+                "answer": "Customers praise the espresso.",
+                "evidence_review_ids": [reviews[0].id],
+            }
+        )
+    )
+    first = client.post(
+        f"/api/targets/{target['id']}/questions",
+        json={"question": "First question?"},
+        headers=bearer("token-a"),
+    )
+    assert first.status_code == 200
+
+    # Ask second question
+    app.dependency_overrides[get_llm_client] = lambda: FakeLLM(
+        json.dumps(
+            {
+                "disposition": "answered",
+                "answer": "Sunday mornings have long waits.",
+                "evidence_review_ids": [reviews[1].id],
+            }
+        )
+    )
+    second = client.post(
+        f"/api/targets/{target['id']}/questions",
+        json={"question": "Second question?"},
+        headers=bearer("token-a"),
+    )
+    assert second.status_code == 200
+
+    # Reopen analysis and fetch persisted history
+    history_resp = client.get(
+        f"/api/targets/{target['id']}/questions",
+        headers=bearer("token-a"),
+    )
+    assert history_resp.status_code == 200
+    history = history_resp.json()
+    assert len(history) == 2
+
+    assert history[0]["id"] == first.json()["id"]
+    assert history[0]["question"] == "First question?"
+    assert history[0]["answer"] == "Customers praise the espresso."
+    assert [e["id"] for e in history[0]["evidence"]] == [reviews[0].id]
+
+    assert history[1]["id"] == second.json()["id"]
+    assert history[1]["question"] == "Second question?"
+    assert history[1]["answer"] == "Sunday mornings have long waits."
+    assert [e["id"] for e in history[1]["evidence"]] == [reviews[1].id]
+
+
+def test_get_question_history_handles_empty_and_deleted_evidence_gracefully(client, db):
+    """S3-007 / S3-BR-013: Empty targets return [] and
+    missing evidence IDs are skipped."""
+    empty_target = make_target(client, "token-a", name="Fresh Cafe")
+    empty_resp = client.get(
+        f"/api/targets/{empty_target['id']}/questions",
+        headers=bearer("token-a"),
+    )
+    assert empty_resp.status_code == 200
+    assert empty_resp.json() == []
+
+    target = make_target(client, "token-a", name="Cafe With Deleted Review")
+    reviews = seed_reviews(db, target["id"])
+    app.dependency_overrides[get_llm_client] = lambda: FakeLLM(
+        json.dumps(
+            {
+                "disposition": "answered",
+                "answer": "Great espresso.",
+                "evidence_review_ids": [reviews[0].id],
+            }
+        )
+    )
+    asked = client.post(
+        f"/api/targets/{target['id']}/questions",
+        json={"question": "How is the espresso?"},
+        headers=bearer("token-a"),
+    )
+    assert asked.status_code == 200
+
+    # Delete the underlying review row and verify history still loads cleanly
+    db.delete(reviews[0])
+    db.commit()
+
+    history_resp = client.get(
+        f"/api/targets/{target['id']}/questions",
+        headers=bearer("token-a"),
+    )
+    assert history_resp.status_code == 200
+    history = history_resp.json()
+    assert len(history) == 1
+    assert history[0]["answer"] == "Great espresso."
+    assert history[0]["evidence"] == []
+
+
+def test_get_question_history_denies_cross_user_access(client, db):
+    """S3-007: User B cannot read User A's persisted Q&A history."""
+    target_a = make_target(client, "token-a", name="User A Cafe")
+    seed_reviews(db, target_a["id"])
+    app.dependency_overrides[get_llm_client] = lambda: FakeLLM("unused")
+
+    response = client.get(
+        f"/api/targets/{target_a['id']}/questions",
+        headers=bearer("token-b"),
+    )
+    assert response.status_code == 404
+    assert response.json()["code"] == "target_not_found"

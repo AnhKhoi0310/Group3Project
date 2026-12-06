@@ -1,4 +1,5 @@
 // Sprint 2: S2-009 Q&A interface basics, S2-011/012 answer display.
+// Sprint 3: S3-007 restore persisted Q&A history when reopening or switching targets.
 // Search a story ID (for example S2-016) to find its tests. Map: docs/testing.md
 import { fireEvent, render, screen } from "@testing-library/react";
 import { ApiError } from "../api/client";
@@ -27,7 +28,20 @@ function answer(overrides: Partial<QuestionAnswer> = {}): QuestionAnswer {
   };
 }
 
-function renderPanel(api = createFakeApi()) {
+function renderPanel(
+  api = createFakeApi(),
+  options: { history?: unknown[] } = {},
+) {
+  if (!api.request.getMockImplementation()) {
+    api.request.mockImplementation(
+      async (_path: string, init?: RequestInit) => {
+        if (!init?.method || init.method === "GET") {
+          return options.history ?? [];
+        }
+        return answer();
+      },
+    );
+  }
   render(
     <QuestionPanel
       api={api}
@@ -60,7 +74,12 @@ describe("QuestionPanel", () => {
   it("sends the trimmed question and shows the answer with its evidence", async () => {
     const api = createFakeApi();
     let resolve: (value: QuestionAnswer) => void = () => {};
-    api.request.mockReturnValue(new Promise((r) => (resolve = r)));
+    api.request.mockImplementation((_path: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        return new Promise((r) => (resolve = r));
+      }
+      return Promise.resolve([]);
+    });
     renderPanel(api);
 
     ask("  What do people like?  ");
@@ -193,7 +212,10 @@ describe("QuestionPanel", () => {
       "aria-invalid",
       "true",
     );
-    expect(api.request).not.toHaveBeenCalled();
+    expect(api.request).not.toHaveBeenCalledWith(
+      "/api/targets/1/questions",
+      expect.objectContaining({ method: "POST" }),
+    );
   });
 
   // S2-009: the server's validation message shows on the field
@@ -268,5 +290,143 @@ describe("QuestionPanel", () => {
 
     expect(await screen.findByText(`${"a".repeat(220)}…`)).toBeVisible();
     expect(screen.getByText(/Anonymous/)).toBeVisible();
+  });
+
+  // S3-007 / S3-BR-010, S3-BR-011: restores saved Q&A history when reopening a target
+  it("restores persisted Q&A history in chronological order when reopening", async () => {
+    const api = createFakeApi();
+    api.request.mockResolvedValue([
+      {
+        id: 10,
+        target_id: 1,
+        target_name: "Example Cafe",
+        question: "First saved question?",
+        status: "answered",
+        answer: "First saved answer.",
+        reviews_used: 2,
+        reviews_total: 2,
+        evidence: [
+          {
+            id: 7,
+            rating: 5,
+            text: "Best espresso in town.",
+            reviewer_name: "Sam",
+            review_date: null,
+          },
+        ],
+        created_at: "2026-12-01T10:00:00Z",
+      },
+      {
+        id: 11,
+        target_id: 1,
+        target_name: "Example Cafe",
+        question: "Second saved question?",
+        status: "insufficient_evidence",
+        answer: "No reviews mention parking.",
+        reviews_used: 2,
+        reviews_total: 2,
+        evidence: [],
+        created_at: "2026-12-01T10:05:00Z",
+      },
+    ]);
+
+    renderPanel(api);
+
+    expect(await screen.findByText("First saved question?")).toBeVisible();
+    expect(screen.getByText("First saved answer.")).toBeVisible();
+    expect(screen.getByText("Best espresso in town.")).toBeVisible();
+    expect(screen.getByText("Second saved question?")).toBeVisible();
+    expect(screen.getByText("No reviews mention parking.")).toBeVisible();
+    expect(api.request).toHaveBeenCalledWith("/api/targets/1/questions");
+  });
+
+  // S3-007 / S3-BR-013: empty history shows welcome state; history failure still allows asking
+  it("shows empty welcome state when no prior history exists and still allows asking if history load fails", async () => {
+    const api = createFakeApi();
+    api.request.mockImplementation(
+      async (_path: string, init?: RequestInit) => {
+        if (init?.method === "POST") {
+          return answer({ answer: "Fresh answer after history error." });
+        }
+        throw new Error("history unavailable");
+      },
+    );
+
+    renderPanel(api);
+
+    expect(
+      await screen.findByText("Previous Q&A history couldn't be loaded."),
+    ).toBeVisible();
+    expect(
+      screen.getByText(/I've read the 2 Google Maps reviews of Example Cafe/),
+    ).toBeVisible();
+
+    ask("What do customers like?");
+
+    expect(
+      await screen.findByText("Fresh answer after history error."),
+    ).toBeVisible();
+  });
+
+  // S3-007 / S3-BR-010: switching targets loads the new target's history without leaking old entries
+  it("switches Q&A history cleanly when changing the active target", async () => {
+    const api = createFakeApi();
+    api.request.mockImplementation(async (path: string) => {
+      if (path === "/api/targets/1/questions") {
+        return [
+          {
+            id: 1,
+            target_id: 1,
+            target_name: "Example Cafe",
+            question: "Cafe question?",
+            status: "answered",
+            answer: "Cafe answer.",
+            reviews_used: 2,
+            reviews_total: 2,
+            evidence: [],
+            created_at: "2026-12-01T10:00:00Z",
+          },
+        ];
+      }
+      return [
+        {
+          id: 2,
+          target_id: 2,
+          target_name: "Harbor Bakery",
+          question: "Bakery question?",
+          status: "answered",
+          answer: "Bakery answer.",
+          reviews_used: 3,
+          reviews_total: 3,
+          evidence: [],
+          created_at: "2026-12-01T11:00:00Z",
+        },
+      ];
+    });
+
+    const { rerender } = render(
+      <QuestionPanel
+        key="1"
+        api={api}
+        targetId="1"
+        targetName="Example Cafe"
+        reviewCount={2}
+      />,
+    );
+
+    expect(await screen.findByText("Cafe answer.")).toBeVisible();
+
+    rerender(
+      <QuestionPanel
+        key="2"
+        api={api}
+        targetId="2"
+        targetName="Harbor Bakery"
+        reviewCount={3}
+      />,
+    );
+
+    expect(await screen.findByText("Bakery answer.")).toBeVisible();
+    expect(screen.queryByText("Cafe answer.")).not.toBeInTheDocument();
   });
 });
