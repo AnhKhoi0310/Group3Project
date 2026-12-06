@@ -46,5 +46,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_index("ix_qa_exchanges_target_id_id", table_name="qa_exchanges")
+    # Dropping the table drops its indexes too. Dropping the index first fails
+    # on MySQL (error 1553), because the target_id foreign key relies on it.
     op.drop_table("qa_exchanges")

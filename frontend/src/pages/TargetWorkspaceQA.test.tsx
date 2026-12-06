@@ -76,3 +76,38 @@ it("opens questions only after reviews are collected from the empty state", asyn
     expect.objectContaining({ method: "POST" }),
   );
 });
+
+// S3-003: after Save As, the copy says the original is unchanged
+it("confirms a Save As copy and names the original", async () => {
+  const api = createFakeApi();
+  api.request.mockImplementation(async (path: string) => {
+    if (path === "/api/targets") return [TARGET];
+    if (path === "/api/targets/1") return TARGET;
+    if (path.endsWith("/ingestions/latest")) return null;
+    if (path.endsWith("/summary")) return summary(3);
+    return [];
+  });
+
+  render(
+    <MemoryRouter
+      initialEntries={[
+        { pathname: "/targets/1", state: { copiedFrom: "Joe's original" } },
+      ]}
+    >
+      <AuthProvider client={createFakeAuth(USER_A)} api={api}>
+        <Routes>
+          <Route path="/targets/:targetId" element={<TargetWorkspacePage />} />
+        </Routes>
+      </AuthProvider>
+    </MemoryRouter>,
+  );
+
+  expect(
+    await screen.findByText(
+      "Saved as a separate analysis. The original, Joe's original, is unchanged.",
+    ),
+  ).toBeVisible();
+  expect(
+    await screen.findByRole("navigation", { name: "Your analyses" }),
+  ).toBeInTheDocument();
+});

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { ApiError } from "../api/client";
 import { listTargets, type AnalysisTarget } from "../api/targets";
 import { useAuth } from "../auth/AuthContext";
@@ -13,6 +13,8 @@ export default function TargetsPage() {
   const { api } = useAuth();
   const [targets, setTargets] = useState<AnalysisTarget[] | null>(null);
   const [error, setError] = useState("");
+  const deletedName = (useLocation().state as { deletedName?: string } | null)
+    ?.deletedName;
 
   useEffect(() => {
     let active = true;
@@ -38,6 +40,14 @@ export default function TargetsPage() {
           New target
         </Link>
       </div>
+      {deletedName && (
+        <p
+          role="status"
+          className="rounded-lg border border-slate-200 bg-white p-4 text-slate-700"
+        >
+          Deleted {deletedName} and its saved reviews.
+        </p>
+      )}
       {error && <ErrorMessage message={error} />}
       {!error && targets === null && <LoadingIndicator />}
       {targets !== null && targets.length === 0 && (
