@@ -5,6 +5,12 @@ import Avatar from "./Avatar";
 import ErrorMessage from "./ErrorMessage";
 import PhotoLightbox, { type Photo } from "./PhotoLightbox";
 import Stars from "./Stars";
+import {
+  EMPTY_REVIEW_FILTERS,
+  filterReviews,
+  validateReviewFilters,
+  type ReviewFilters,
+} from "./reviewFilters";
 
 const THUMBNAILS = 4;
 const HIGHLIGHT_MS = 2400;
@@ -132,6 +138,15 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
   const [query, setQuery] = useState("");
   const [stars, setStars] = useState<number | null>(null);
   const [sort, setSort] = useState<SortKey>("newest");
+  // Pending selections do not change the displayed reviews until Apply.
+  const [draftFilters, setDraftFilters] = useState<ReviewFilters>({
+    ...EMPTY_REVIEW_FILTERS,
+  });
+  // Only these committed filters affect the visible review dataset.
+  const [appliedFilters, setAppliedFilters] = useState<ReviewFilters>({
+    ...EMPTY_REVIEW_FILTERS,
+  });
+  const [filterError, setFilterError] = useState("");
   const [open, setOpen] = useState<OpenPhotos | null>(null);
   const [focused, setFocused] = useState<number | null>(null);
   const items = useRef(new Map<number, HTMLLIElement>());
@@ -154,12 +169,25 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
     };
   }, [api, targetId, refreshKey]);
 
+  // S3-016: Reset filters whenever the active AnalysisTarget changes.
+  useEffect(() => {
+    setDraftFilters({ ...EMPTY_REVIEW_FILTERS });
+    setAppliedFilters({ ...EMPTY_REVIEW_FILTERS });
+    setFilterError("");
+    setQuery("");
+    setStars(null);
+    setSort("newest");
+  }, [targetId]);
+
   // Jump requests from the chat: clear filters that might hide the review.
   useEffect(() => {
     function onFocus(event: Event) {
       const id = (event as CustomEvent<number>).detail;
       setQuery("");
       setStars(null);
+      setDraftFilters({ ...EMPTY_REVIEW_FILTERS });
+      setAppliedFilters({ ...EMPTY_REVIEW_FILTERS });
+      setFilterError("");
       setFocused(id);
     }
     window.addEventListener(FOCUS_REVIEW_EVENT, onFocus);
@@ -184,25 +212,64 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
     return result;
   }, [reviews]);
 
+  // Apply advanced filters, then existing text search and star chips.
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
-    const filtered = (reviews ?? []).filter((review) => {
-      if (stars !== null && Math.round(review.rating) !== stars) return false;
+
+    const advancedFiltered = filterReviews(reviews ?? [], appliedFilters);
+
+    const filtered = advancedFiltered.filter((review) => {
+      if (stars !== null && Math.round(review.rating) !== stars) {
+        return false;
+      }
+
       if (!term) return true;
+
       return (
         review.text.toLowerCase().includes(term) ||
         (review.reviewer_name ?? "").toLowerCase().includes(term)
       );
     });
+
     return sortReviews(filtered, sort);
-  }, [reviews, query, stars, sort]);
+  }, [reviews, appliedFilters, query, stars, sort]);
 
   const total = reviews?.length ?? 0;
-  const filtering = query.trim() !== "" || stars !== null;
 
+  const advancedFiltering =
+    appliedFilters.minRating !== null ||
+    appliedFilters.maxRating !== null ||
+    appliedFilters.startDate !== "" ||
+    appliedFilters.endDate !== "";
+
+  const filtering = query.trim() !== "" || stars !== null || advancedFiltering;
+
+  // Commit the pending filter selections only when the values are valid.
+  function applyFilters() {
+    const error = validateReviewFilters(draftFilters);
+
+    if (error) {
+      setFilterError(error);
+      return;
+    }
+
+    setAppliedFilters({ ...draftFilters });
+    setFilterError("");
+  }
+
+  // Discard uncommitted changes, leaving the active filters unchanged.
+  function cancelFilters() {
+    setDraftFilters({ ...appliedFilters });
+    setFilterError("");
+  }
+
+  // Restore the complete dataset and clear existing search/star filters.
   function clearFilters() {
+    setDraftFilters({ ...EMPTY_REVIEW_FILTERS });
+    setAppliedFilters({ ...EMPTY_REVIEW_FILTERS });
     setQuery("");
     setStars(null);
+    setFilterError("");
   }
 
   const chip = (active: boolean) =>
@@ -221,9 +288,232 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
         <h2 id="saved-reviews" className="text-lg font-semibold">
           Saved reviews{reviews ? ` (${reviews.length})` : ""}
         </h2>
+        {/* S3-016: Preview the same filtered dataset shown below. */}
+        {!error && reviews !== null && (
+          <section
+            aria-label="Review Preview"
+            className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-slate-800">
+                Review Preview
+              </h3>
+              <span className="text-xs text-slate-600">
+                {visible.length} matching of {total} total
+              </span>
+            </div>
+
+            {visible.length === 0 ? (
+              <p className="text-sm text-slate-600">
+                No matching reviews to preview.
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {visible.slice(0, 3).map((review) => (
+                  <li
+                    key={review.id}
+                    className="rounded-md border border-slate-200 bg-white p-3"
+                  >
+                    <p className="text-xs font-medium text-slate-700">
+                      Preview #{review.id} · {review.rating} out of 5 stars
+                    </p>
+                    <p className="mt-1 line-clamp-2 text-sm text-slate-600">
+                      Excerpt: {review.text}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {visible.length > 3 && (
+              <p className="text-xs text-slate-500">
+                Showing the first 3 matching reviews here. Browse all matching
+                reviews below.
+              </p>
+            )}
+          </section>
+        )}
+
+        {/* S3-016: Make the currently applied filter values visible. */}
+        {advancedFiltering && (
+          <div
+            role="status"
+            aria-label="Active review filters"
+            className="rounded-md border border-indigo-200 bg-indigo-50 p-3"
+          >
+            <p className="text-sm font-semibold text-indigo-900">
+              Active filters
+            </p>
+
+            <p className="mt-1 text-sm text-indigo-800">
+              {[
+                appliedFilters.minRating !== null
+                  ? `Minimum ${appliedFilters.minRating} stars`
+                  : null,
+                appliedFilters.maxRating !== null
+                  ? `Maximum ${appliedFilters.maxRating} stars`
+                  : null,
+                appliedFilters.startDate
+                  ? `From ${appliedFilters.startDate}`
+                  : null,
+                appliedFilters.endDate
+                  ? `Through ${appliedFilters.endDate}`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          </div>
+        )}
 
         {total > 0 && (
           <>
+            {/* S3-016: Advanced rating and date filters */}
+            <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
+              <h3 className="text-sm font-semibold text-slate-800">
+                Advanced review filters
+              </h3>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="min-review-rating"
+                    className="block text-sm font-medium"
+                  >
+                    Minimum rating
+                  </label>
+                  <select
+                    id="min-review-rating"
+                    value={draftFilters.minRating ?? ""}
+                    onChange={(event) =>
+                      setDraftFilters((current) => ({
+                        ...current,
+                        minRating: event.target.value
+                          ? Number(event.target.value)
+                          : null,
+                      }))
+                    }
+                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+                  >
+                    <option value="">Any rating</option>
+                    {[1, 2, 3, 4, 5].map((rating) => (
+                      <option key={rating} value={rating}>
+                        {rating} stars
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="max-review-rating"
+                    className="block text-sm font-medium"
+                  >
+                    Maximum rating
+                  </label>
+                  <select
+                    id="max-review-rating"
+                    value={draftFilters.maxRating ?? ""}
+                    onChange={(event) =>
+                      setDraftFilters((current) => ({
+                        ...current,
+                        maxRating: event.target.value
+                          ? Number(event.target.value)
+                          : null,
+                      }))
+                    }
+                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+                  >
+                    <option value="">Any rating</option>
+                    {[1, 2, 3, 4, 5].map((rating) => (
+                      <option key={rating} value={rating}>
+                        {rating} stars
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="start-review-date"
+                    className="block text-sm font-medium"
+                  >
+                    Start date
+                  </label>
+                  <input
+                    id="start-review-date"
+                    type="date"
+                    value={draftFilters.startDate}
+                    onChange={(event) =>
+                      setDraftFilters((current) => ({
+                        ...current,
+                        startDate: event.target.value,
+                      }))
+                    }
+                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="end-review-date"
+                    className="block text-sm font-medium"
+                  >
+                    End date
+                  </label>
+                  <input
+                    id="end-review-date"
+                    type="date"
+                    value={draftFilters.endDate}
+                    onChange={(event) =>
+                      setDraftFilters((current) => ({
+                        ...current,
+                        endDate: event.target.value,
+                      }))
+                    }
+                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+
+              {filterError && (
+                <p role="alert" className="text-sm text-red-700">
+                  {filterError}
+                </p>
+              )}
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={applyFilters}
+                  className="rounded-md bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+                >
+                  Apply filters
+                </button>
+
+                <button
+                  type="button"
+                  onClick={cancelFilters}
+                  className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-100"
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-100"
+                >
+                  Clear all filters
+                </button>
+              </div>
+
+              <p className="text-xs text-slate-500">
+                Date ranges are inclusive. Reviews without a recognized calendar
+                date are excluded when date filtering is active.
+              </p>
+            </div>
+
             <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
               <div className="flex-1">
                 <label htmlFor={searchId} className="block text-sm font-medium">
