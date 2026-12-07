@@ -3,7 +3,7 @@ from datetime import datetime
 from functools import lru_cache
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Response, status
 from pydantic import BaseModel, ConfigDict, field_validator
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -18,6 +18,7 @@ from app.services.qa import (
     LLMClient,
     TargetNotFoundError,
     answer_question,
+    clear_qa_history,
     list_qa_history,
 )
 
@@ -184,6 +185,41 @@ def get_question_history(
         )
         for record in records
     ]
+
+
+@router.delete(
+    "/{target_id}/questions",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def delete_question_history(
+    target_id: int,
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_session)],
+) -> Response:
+    """Clear persisted Q&A history for an owned target without deleting target data."""
+    try:
+        clear_qa_history(
+            session,
+            owner_id=user.id,
+            target_id=target_id,
+        )
+    except TargetNotFoundError:
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND,
+            "target_not_found",
+            "We couldn't find that target. It may not exist or you may not have "
+            "access.",
+        ) from None
+    except SQLAlchemyError:
+        session.rollback()
+        logger.exception("Could not clear Q&A history for target %s", target_id)
+        raise ApiError(
+            status.HTTP_500_INTERNAL_SERVER_ERROR,
+            "unexpected",
+            "Something went wrong on our side. Please try again.",
+        ) from None
+
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/{target_id}/questions", response_model=AnswerRead)

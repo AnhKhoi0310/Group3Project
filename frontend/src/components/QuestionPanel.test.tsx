@@ -430,3 +430,62 @@ describe("QuestionPanel", () => {
     expect(screen.queryByText("Cafe answer.")).not.toBeInTheDocument();
   });
 });
+
+// S3-008 / S3-BR-012: clears persisted Q&A history via DELETE without affecting target reviews
+it("clears persisted Q&A history via DELETE and surfaces errors if clearing fails", async () => {
+  const api = createFakeApi();
+  let failDelete = true;
+  api.request.mockImplementation(async (_path: string, init?: RequestInit) => {
+    if (init?.method === "DELETE") {
+      if (failDelete) {
+        throw new ApiError(
+          500,
+          "unexpected",
+          "Something went wrong on our side. Please try again.",
+        );
+      }
+      return undefined;
+    }
+    return [
+      {
+        id: 10,
+        target_id: 1,
+        target_name: "Example Cafe",
+        question: "Saved question to clear?",
+        status: "answered",
+        answer: "Saved answer to clear.",
+        reviews_used: 2,
+        reviews_total: 2,
+        evidence: [],
+        created_at: "2026-12-01T10:00:00Z",
+      },
+    ];
+  });
+
+  renderPanel(api);
+
+  expect(await screen.findByText("Saved answer to clear.")).toBeVisible();
+
+  // First attempt fails: entries stay visible and error message appears
+  fireEvent.click(screen.getByRole("button", { name: "Clear Q&A history" }));
+  expect(
+    await screen.findByText(
+      "Something went wrong on our side. Please try again.",
+    ),
+  ).toBeVisible();
+  expect(screen.getByText("Saved answer to clear.")).toBeVisible();
+
+  // Second attempt succeeds: DELETE called and history cleared
+  failDelete = false;
+  fireEvent.click(screen.getByRole("button", { name: "Clear Q&A history" }));
+
+  expect(
+    await screen.findByText(
+      /I've read the 2 Google Maps reviews of Example Cafe/,
+    ),
+  ).toBeVisible();
+  expect(screen.queryByText("Saved answer to clear.")).not.toBeInTheDocument();
+  expect(api.request).toHaveBeenCalledWith("/api/targets/1/questions", {
+    method: "DELETE",
+  });
+});

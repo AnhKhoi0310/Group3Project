@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Protocol
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.adapters.llm import DISPOSITIONS, LLMError
@@ -302,6 +302,36 @@ def list_qa_history(
             )
         )
     return history
+
+
+def clear_qa_history(
+    session: Session,
+    owner_id: int,
+    target_id: int,
+) -> int:
+    """Delete persisted Q&A exchanges for an owned target without touching target data.
+
+    Satisfies S3-008 (S3-BR-012):
+    - Enforces per-user ownership via ``get_target_for_owner`` before deleting.
+    - Removes only ``QAExchange`` rows for ``target_id``; leaves the
+      ``AnalysisTarget``, ``source_url``, ``Review`` dataset, and
+      ``IngestionAttempt`` records intact.
+    """
+    target = get_target_for_owner(
+        session,
+        target_id=target_id,
+        owner_id=owner_id,
+    )
+    if target is None:
+        raise TargetNotFoundError(
+            "The target does not exist or is not owned by this user."
+        )
+
+    result = session.execute(
+        delete(QAExchange).where(QAExchange.target_id == target.id)
+    )
+    session.commit()
+    return result.rowcount or 0
 
 
 def answer_question(
