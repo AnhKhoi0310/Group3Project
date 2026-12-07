@@ -19,6 +19,7 @@ class IngestionOutcome:
     reviews_found: int
     reviews_skipped: int
     skipped_reasons: dict[str, int] = field(default_factory=dict)
+    is_complete_dataset: bool = False
 
 
 class IngestionError(Exception):
@@ -32,6 +33,8 @@ class IngestionError(Exception):
 def collect_reviews(
     source_url: str,
     fetch: Callable[[str], list[dict]],
+    *,
+    is_complete_dataset: bool = False,
 ) -> IngestionOutcome:
     """Fetch from the target's stored URL and return usable normalized reviews."""
     if not source_url or not source_url.strip():
@@ -68,4 +71,5 @@ def collect_reviews(
         reviews_found=len(reviews),
         reviews_skipped=skipped,
         skipped_reasons=skipped_reasons,
+        is_complete_dataset=is_complete_dataset,
     )

@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.models import Review
@@ -31,30 +31,42 @@ def save_reviews(
     target_id: int,
     source_platform: str,
     reviews: list[dict],
+    *,
+    is_complete_dataset: bool = False,
 ) -> int:
-    """Save usable reviews, avoiding re-inserting known source review IDs.
+    """Save or merge usable reviews for an already-authorized target.
+
+    Satisfies S3-009 (S3-BR-014, S3-BR-015):
+    - Merges newly fetched reviews into the existing persisted dataset by
+      ``source_review_id`` rather than wiping existing rows.
+    - Updates existing reviews in place when re-fetched so already-collected
+      reviews remain current, while preserving existing reviews absent from
+      a partial or throttled response.
+    - Removes previously collected reviews ONLY when ``is_complete_dataset``
+      is explicitly True.
 
     Ownership is inherited from target_id. Callers must verify that the
     authenticated user owns the target before calling this repository.
     """
-    source_ids = {
-        review["review_id"] for review in reviews if review.get("review_id") is not None
+    existing_query = select(Review).where(
+        Review.target_id == target_id,
+        Review.source_review_id.is_not(None),
+    )
+    existing: dict[str, Review] = {
+        row.source_review_id: row
+        for row in session.scalars(existing_query)
+        if row.source_review_id is not None
     }
 
-    existing: dict[str, Review] = {}
-    if source_ids:
-        query = select(Review).where(
-            Review.target_id == target_id,
-            Review.source_review_id.in_(source_ids),
-        )
-        existing = {row.source_review_id: row for row in session.scalars(query)}
-
+    returned_source_ids: set[str] = set()
     saved = 0
     for item in reviews:
         source_id = item.get("review_id")
-        if source_id is not None and source_id in existing:
-            _fill_missing_media(existing[source_id], item)
-            continue
+        if source_id is not None:
+            returned_source_ids.add(source_id)
+            if source_id in existing:
+                _fill_missing_media(existing[source_id], item)
+                continue
 
         review = Review(
             target_id=target_id,
@@ -71,6 +83,15 @@ def save_reviews(
         if source_id is not None:
             existing[source_id] = review
         saved += 1
+
+    if is_complete_dataset:
+        stale_ids = [
+            row.id
+            for source_id, row in existing.items()
+            if source_id not in returned_source_ids
+        ]
+        if stale_ids:
+            session.execute(delete(Review).where(Review.id.in_(stale_ids)))
 
     return saved
 
