@@ -377,4 +377,21 @@ describe("ReviewList", () => {
       within(screen.getByTestId("review-scroll")).queryAllByRole("listitem"),
     ).toHaveLength(0);
   });
+
+  // S3-015: Verify datasets with more than 50 reviews are fully displayed.
+  it("displays all reviews when the dataset contains more than 50", async () => {
+    const api = createFakeApi();
+
+    api.request.mockResolvedValue(
+      Array.from({ length: 75 }, (_, i) => review(i + 1)),
+    );
+
+    renderList(api);
+
+    expect(await screen.findByText("Review text 75")).toBeVisible();
+    expect(screen.getByText("Showing 75 of 75 reviews")).toBeVisible();
+    expect(
+      screen.getByRole("heading", { name: "Saved reviews (75)" }),
+    ).toBeVisible();
+  });
 });
