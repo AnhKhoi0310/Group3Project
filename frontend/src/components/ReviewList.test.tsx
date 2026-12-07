@@ -1,6 +1,6 @@
 // Sprint 1: S1-022 saved reviews. Sprint 2 extra: scrolling list (tagged below).
 // Search a story ID (for example S2-016) to find its tests. Map: docs/testing.md
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { ApiError } from "../api/client";
 import type { Review } from "../api/reviews";
 import { createFakeApi } from "../test/fakeAuth";
@@ -106,5 +106,275 @@ describe("ReviewList", () => {
 
     expect(await screen.findByText("Review text 1")).toBeVisible();
     expect(api.request).toHaveBeenCalledTimes(2);
+  });
+
+  // S3-016: Pending changes must not affect reviews until Apply is clicked.
+  it("applies rating filters only after clicking Apply", async () => {
+    const api = createFakeApi();
+    api.request.mockResolvedValue([
+      review(1, { rating: 5 }),
+      review(2, { rating: 3 }),
+      review(3, { rating: 1 }),
+    ]);
+
+    renderList(api);
+    await screen.findByText("Showing 3 of 3 reviews");
+
+    fireEvent.change(screen.getByLabelText("Minimum rating"), {
+      target: { value: "4" },
+    });
+
+    // Results remain unchanged until Apply is clicked.
+    expect(screen.getByText("Showing 3 of 3 reviews")).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+
+    expect(screen.getByText("Showing 1 of 3 reviews")).toBeVisible();
+    expect(screen.getByText("Review text 1")).toBeVisible();
+    expect(screen.queryByText("Review text 2")).not.toBeInTheDocument();
+  });
+
+  // S3-016: Cancel restores pending selections without changing active filters.
+  it("cancels pending filter changes", async () => {
+    const api = createFakeApi();
+    api.request.mockResolvedValue([
+      review(1, { rating: 5 }),
+      review(2, { rating: 2 }),
+    ]);
+
+    renderList(api);
+    await screen.findByText("Showing 2 of 2 reviews");
+
+    fireEvent.change(screen.getByLabelText("Minimum rating"), {
+      target: { value: "5" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(screen.getByLabelText("Minimum rating")).toHaveValue("");
+    expect(screen.getByText("Showing 2 of 2 reviews")).toBeVisible();
+  });
+
+  // S3-016: Clear removes applied filters and restores the complete dataset.
+  it("clears applied rating filters", async () => {
+    const api = createFakeApi();
+    api.request.mockResolvedValue([
+      review(1, { rating: 5 }),
+      review(2, { rating: 2 }),
+    ]);
+
+    renderList(api);
+    await screen.findByText("Showing 2 of 2 reviews");
+
+    fireEvent.change(screen.getByLabelText("Minimum rating"), {
+      target: { value: "5" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+
+    expect(screen.getByText("Showing 1 of 2 reviews")).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear all filters" }));
+
+    expect(screen.getByText("Showing 2 of 2 reviews")).toBeVisible();
+    expect(screen.getByLabelText("Minimum rating")).toHaveValue("");
+  });
+
+  // S3-016: Invalid rating ranges must not change displayed reviews.
+  it("rejects a minimum rating greater than the maximum", async () => {
+    const api = createFakeApi();
+    api.request.mockResolvedValue([review(1), review(2)]);
+
+    renderList(api);
+    await screen.findByText("Showing 2 of 2 reviews");
+
+    fireEvent.change(screen.getByLabelText("Minimum rating"), {
+      target: { value: "5" },
+    });
+
+    fireEvent.change(screen.getByLabelText("Maximum rating"), {
+      target: { value: "2" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Minimum rating cannot exceed maximum rating.",
+    );
+
+    // Invalid selections must not affect the current results.
+    expect(screen.getByText("Showing 2 of 2 reviews")).toBeVisible();
+  });
+
+  // S3-016: Date boundaries are inclusive and combine with rating filters.
+  it("applies combined rating and date filters", async () => {
+    const api = createFakeApi();
+    api.request.mockResolvedValue([
+      review(1, { rating: 4, review_date: "2026-01-01" }),
+      review(2, { rating: 5, review_date: "2026-06-15" }),
+      review(3, { rating: 2, review_date: "2026-10-31" }),
+      review(4, { rating: 5, review_date: null }),
+    ]);
+
+    renderList(api);
+    await screen.findByText("Showing 4 of 4 reviews");
+
+    fireEvent.change(screen.getByLabelText("Minimum rating"), {
+      target: { value: "4" },
+    });
+
+    fireEvent.change(screen.getByLabelText("Start date"), {
+      target: { value: "2026-01-01" },
+    });
+
+    fireEvent.change(screen.getByLabelText("End date"), {
+      target: { value: "2026-06-15" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+
+    expect(screen.getByText("Showing 2 of 4 reviews")).toBeVisible();
+    expect(screen.getByText("Review text 1")).toBeVisible();
+    expect(screen.getByText("Review text 2")).toBeVisible();
+    expect(screen.queryByText("Review text 3")).not.toBeInTheDocument();
+    expect(screen.queryByText("Review text 4")).not.toBeInTheDocument();
+  });
+
+  // S3-016: Switching AnalysisTargets must reset filters and load new reviews.
+  it("resets filters when switching to another AnalysisTarget", async () => {
+    const api = createFakeApi();
+
+    api.request
+      .mockResolvedValueOnce([
+        review(1, { rating: 5, text: "Target A review" }),
+        review(2, { rating: 2, text: "Another Target A review" }),
+      ])
+      .mockResolvedValueOnce([
+        review(3, {
+          target_id: 2,
+          rating: 1,
+          text: "Target B review",
+        }),
+      ]);
+
+    const { view } = renderList(api);
+    await screen.findByText("Showing 2 of 2 reviews");
+
+    fireEvent.change(screen.getByLabelText("Minimum rating"), {
+      target: { value: "5" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+    expect(screen.getByText("Showing 1 of 2 reviews")).toBeVisible();
+
+    view.rerender(<ReviewList api={api} targetId="2" refreshKey={0} />);
+
+    expect(await screen.findByText("Target B review")).toBeVisible();
+    expect(screen.getByText("Showing 1 of 1 review")).toBeVisible();
+    expect(screen.getByLabelText("Minimum rating")).toHaveValue("");
+
+    expect(api.request).toHaveBeenCalledWith("/api/targets/2/reviews");
+    expect(screen.queryByText("Target A review")).not.toBeInTheDocument();
+  });
+
+  // S3-016: The preview must use the same filtered dataset as the full list.
+  it("shows only matching reviews in the Review Preview", async () => {
+    const api = createFakeApi();
+    api.request.mockResolvedValue([
+      review(1, { rating: 5, text: "Excellent service" }),
+      review(2, { rating: 2, text: "Slow service" }),
+      review(3, { rating: 4, text: "Friendly staff" }),
+    ]);
+
+    renderList(api);
+
+    const preview = await screen.findByRole("region", {
+      name: "Review Preview",
+    });
+
+    expect(within(preview).getAllByRole("listitem")).toHaveLength(3);
+
+    fireEvent.change(screen.getByLabelText("Minimum rating"), {
+      target: { value: "4" },
+    });
+
+    // Pending changes must not affect the preview.
+    expect(within(preview).getAllByRole("listitem")).toHaveLength(3);
+
+    fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+
+    expect(within(preview).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(preview).getByText(/Excellent service/)).toBeVisible();
+    expect(within(preview).getByText(/Friendly staff/)).toBeVisible();
+    expect(within(preview).queryByText(/Slow service/)).toBeNull();
+
+    expect(screen.getByText("Showing 2 of 3 reviews")).toBeVisible();
+  });
+
+  // S3-016: Applied filters must be visible and Clear must remove them.
+  it("displays the active filter summary and clears it", async () => {
+    const api = createFakeApi();
+    api.request.mockResolvedValue([
+      review(1, { rating: 5 }),
+      review(2, { rating: 2 }),
+    ]);
+
+    renderList(api);
+    await screen.findByText("Showing 2 of 2 reviews");
+
+    expect(
+      screen.queryByRole("status", { name: "Active review filters" }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Minimum rating"), {
+      target: { value: "4" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+
+    expect(
+      screen.getByRole("status", { name: "Active review filters" }),
+    ).toHaveTextContent("Minimum 4 stars");
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear all filters" }));
+
+    expect(
+      screen.queryByRole("status", { name: "Active review filters" }),
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText("Showing 2 of 2 reviews")).toBeVisible();
+  });
+
+  // S3-016: A filter with zero matches must update both review views.
+  it("shows a clear empty state when no reviews match", async () => {
+    const api = createFakeApi();
+    api.request.mockResolvedValue([
+      review(1, { rating: 1 }),
+      review(2, { rating: 2 }),
+    ]);
+
+    renderList(api);
+    await screen.findByText("Showing 2 of 2 reviews");
+
+    fireEvent.change(screen.getByLabelText("Minimum rating"), {
+      target: { value: "5" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+
+    const preview = screen.getByRole("region", {
+      name: "Review Preview",
+    });
+
+    expect(
+      within(preview).getByText("No matching reviews to preview."),
+    ).toBeVisible();
+
+    expect(screen.getByText("Showing 0 of 2 reviews")).toBeVisible();
+
+    // The complete browser should not render any review entries.
+    expect(
+      within(screen.getByTestId("review-scroll")).queryAllByRole("listitem"),
+    ).toHaveLength(0);
   });
 });
