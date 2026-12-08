@@ -153,7 +153,9 @@ conversation context are available.
 """.strip()
 
 
-def _build_user_prompt(\n    question: str, reviews: list, website_context: str | None = None\n) -> str:
+def _build_user_prompt(
+    question: str, reviews: list, website_context: str | None = None
+) -> str:
     """Serialize only the reviews selected for the active target."""
     review_context = [
         {
