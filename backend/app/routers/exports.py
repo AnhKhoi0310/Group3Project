@@ -14,6 +14,7 @@ from app.db import get_session
 from app.errors import ApiError
 from app.models import User
 from app.repositories.ingestions import get_latest_attempt_for_target
+from app.repositories.media import list_pinned_media_for_target
 from app.repositories.reviews import summarize_reviews_for_target
 from app.repositories.targets import get_target_for_owner
 from app.services.markdown_export import filename_slug, render_analysis_markdown
@@ -56,12 +57,14 @@ def export_analysis_markdown(
             owner_id=user.id,
             target_id=target.id,
         )
+        pinned_media = list_pinned_media_for_target(session, target)
         content = render_analysis_markdown(
             target=target,
             summary=summary,
             latest_attempt=latest_attempt,
             qa_history=qa_history,
             exported_at=datetime.now(UTC),
+            pinned_media=pinned_media,
         )
         filename = f"{filename_slug(target.name, target.id)}-analysis.md"
 

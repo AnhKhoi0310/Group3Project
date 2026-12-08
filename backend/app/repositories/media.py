@@ -181,3 +181,11 @@ def delete_media_pin(
 
     session.delete(pin)
     session.commit()
+
+
+def list_pinned_media_for_target(
+    db: Session,
+    target: AnalysisTarget,
+) -> list[MediaGalleryItem]:
+    """Return only curated (pinned) review media items for an owned target."""
+    return [item for item in list_media_for_target(db, target) if item.is_pinned]

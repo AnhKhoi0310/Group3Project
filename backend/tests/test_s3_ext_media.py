@@ -285,3 +285,45 @@ def test_media_non_happy_paths_enforce_ownership_and_validation(
         headers=bearer("token-a"),
     )
     assert dup_pin.status_code == 422
+
+
+def test_markdown_export_includes_curated_review_media_only(
+    client: TestClient, db: Session
+) -> None:
+    """S3-EXT-03: Markdown export includes pinned media and analyst notes."""
+    target = make_target(client, "token-a", name="Export Media Cafe")
+    reviews = seed_reviews_with_photos(db, target["id"])
+    pinned_url = "https://lh3.googleusercontent.com/p/latte-1=w800"
+    unpinned_url = "https://lh3.googleusercontent.com/p/pastry-2=w800"
+
+    empty_export = client.get(
+        f"/api/targets/{target['id']}/analysis/export",
+        headers=bearer("token-a"),
+    )
+    assert empty_export.status_code == 200
+    assert "## Curated review media" in empty_export.text
+    assert "No review media has been pinned for this analysis." in empty_export.text
+
+    pin_resp = client.post(
+        f"/api/targets/{target['id']}/media/pins",
+        json={
+            "review_id": reviews[0].id,
+            "image_url": pinned_url,
+            "analyst_note": "Featured latte art #1",
+        },
+        headers=bearer("token-a"),
+    )
+    assert pin_resp.status_code == 201
+
+    populated_export = client.get(
+        f"/api/targets/{target['id']}/analysis/export",
+        headers=bearer("token-a"),
+    )
+    assert populated_export.status_code == 200
+    body = populated_export.text
+    assert "## Curated review media" in body
+    assert "**1 pinned photo(s)**" in body
+    assert "Alice" in body
+    assert "latte\\-1" in body
+    assert "Featured latte art \\#1" in body
+    assert unpinned_url not in body
