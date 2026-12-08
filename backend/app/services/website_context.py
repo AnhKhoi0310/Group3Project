@@ -41,14 +41,29 @@ def _public_https_url(value: object) -> str | None:
     if not isinstance(value, str) or len(value) > 2048:
         return None
     parsed = urlparse(value)
-    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+    try:
+        port = parsed.port
+    except ValueError:
+        return None
+    if (
+        parsed.scheme != "https"
+        or not parsed.hostname
+        or parsed.username
+        or parsed.password
+        or port not in (None, 443)
+    ):
         return None
     host = parsed.hostname
     try:
         addresses = {ipaddress.ip_address(host)}
     except ValueError:
         try:
-            addresses = {ipaddress.ip_address(item[4][0]) for item in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)}
+            addresses = {
+                ipaddress.ip_address(item[4][0])
+                for item in socket.getaddrinfo(
+                    host, 443, type=socket.SOCK_STREAM
+                )
+            }
         except (OSError, ValueError):
             return None
     if not addresses or any(not address.is_global for address in addresses):
@@ -92,7 +107,11 @@ def discover_website_context(source_url: str) -> tuple[str | None, str | None]:
         website_url = _public_https_url(website_url)
         if not website_url:
             return None, None
-        with httpx.Client(timeout=12.0, follow_redirects=False, headers={"User-Agent": "ReviewLensBot/1.0"}) as client:
+        with httpx.Client(
+            timeout=12.0,
+            follow_redirects=False,
+            headers={"User-Agent": "ReviewLensBot/1.0"},
+        ) as client:
             with client.stream("GET", website_url) as response:
                 if response.status_code >= 400 or "text/html" not in response.headers.get("content-type", "").lower():
                     return None, None
