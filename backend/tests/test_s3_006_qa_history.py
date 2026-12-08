@@ -1,3 +1,5 @@
+# Sprint 3: S3-006 to S3-008 saved Q&A history (save, restore, clear).
+# Search a story ID (for example S3-016) to find its tests. Map: docs/testing.md
 """Tests for S3-006: persisting ReviewLens questions and responses."""
 
 import json
@@ -97,6 +99,7 @@ def seed_reviews(db, target_id: int) -> list[Review]:
     return [r1, r2]
 
 
+# S3-006: an answered question is saved with its answer and cited review IDs
 def test_answered_question_persists_exchange_and_evidence_ids(client, db):
     """S3-006 / S3-BR-009 & S3-BR-010: Persist Q&A and stable evidence review IDs."""
     target = make_target(client, "token-a")
@@ -136,6 +139,7 @@ def test_answered_question_persists_exchange_and_evidence_ids(client, db):
     assert stored[0].created_at is not None
 
 
+# S3-006: declined and not-enough-evidence replies are saved too
 def test_declined_and_insufficient_evidence_questions_also_persist(client, db):
     """S3-006: Persist scope-guarded and"""
     """insufficient-evidence exchanges under target."""
@@ -159,6 +163,7 @@ def test_declined_and_insufficient_evidence_questions_also_persist(client, db):
     assert rows[0].evidence_review_ids == []
 
 
+# S3-006: a failed model call saves nothing half-finished
 def test_failed_llm_call_does_not_persist_incomplete_exchange(client, db):
     """Transient LLM errors must not write partial Q&A records."""
     target = make_target(client, "token-a")
@@ -179,6 +184,7 @@ def test_failed_llm_call_does_not_persist_incomplete_exchange(client, db):
     assert stored == []
 
 
+# S3-006: User B can't ask on User A's analysis, and nothing is saved
 def test_cross_user_question_is_denied_and_persists_nothing(client, db):
     """Ownership isolation: User B cannot ask or persist Q&A on User A's target."""
     target_a = make_target(client, "token-a", name="User A Cafe")
@@ -199,6 +205,7 @@ def test_cross_user_question_is_denied_and_persists_nothing(client, db):
     assert stored == []
 
 
+# S3-007: reopening returns saved questions in the order they were asked
 def test_get_question_history_restores_exchanges_in_creation_order(client, db):
     """S3-007 / S3-BR-010, S3-BR-011: Restore prior Q&A in chronological order."""
     target = make_target(client, "token-a")
@@ -258,6 +265,7 @@ def test_get_question_history_restores_exchanges_in_creation_order(client, db):
     assert [e["id"] for e in history[1]["evidence"]] == [reviews[1].id]
 
 
+# S3-007: empty history returns []; deleted cited reviews are skipped
 def test_get_question_history_handles_empty_and_deleted_evidence_gracefully(client, db):
     """S3-007 / S3-BR-013: Empty targets return [] and
     missing evidence IDs are skipped."""
@@ -302,6 +310,7 @@ def test_get_question_history_handles_empty_and_deleted_evidence_gracefully(clie
     assert history[0]["evidence"] == []
 
 
+# S3-007: User B can't read User A's Q&A history
 def test_get_question_history_denies_cross_user_access(client, db):
     """S3-007: User B cannot read User A's persisted Q&A history."""
     target_a = make_target(client, "token-a", name="User A Cafe")
@@ -316,6 +325,7 @@ def test_get_question_history_denies_cross_user_access(client, db):
     assert response.json()["code"] == "target_not_found"
 
 
+# S3-008: clearing history keeps the analysis and its reviews
 def test_delete_question_history_clears_exchanges_without_touching_target_or_reviews(
     client, db
 ):
@@ -380,6 +390,7 @@ def test_delete_question_history_clears_exchanges_without_touching_target_or_rev
     assert ingestion_resp.json()["status"] == "succeeded"
 
 
+# S3-008: only the logged-in owner can clear history
 def test_delete_question_history_enforces_ownership_and_auth(client, db):
     """S3-008: Unauthenticated requests return 401 and
     User B gets 404 without clearing User A."""
@@ -424,6 +435,7 @@ def test_delete_question_history_enforces_ownership_and_auth(client, db):
     assert history_resp.json()[0]["answer"] == "User A private answer."
 
 
+# S3-013: answers show reviewer names, never internal review IDs
 def test_qa_answer_replaces_raw_review_ids_with_reviewer_names(client, db):
     """Ensure internal database review IDs are never leaked in user-facing prose."""
     target = make_target(client, "token-a", name="La Cocina")

@@ -1,3 +1,5 @@
+# Sprint 3 team feature: S3-EXT-01 to 03 curated review media (pins and notes).
+# Search a story ID (for example S3-016) to find its tests. Map: docs/testing.md
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -89,6 +91,7 @@ def seed_reviews_with_photos(db: Session, target_id: int) -> list[Review]:
     return reviews
 
 
+# S3-EXT-01: the owner can list, pin, annotate and unpin review photos
 def test_owner_can_list_pin_annotate_and_unpin_media(
     client: TestClient, db: Session
 ) -> None:
@@ -154,6 +157,7 @@ def test_owner_can_list_pin_annotate_and_unpin_media(
     assert remaining == []
 
 
+# S3-EXT-01: Save As copies pins; editing the copy leaves the original
 def test_save_as_clones_pinned_media_independently(
     client: TestClient, db: Session
 ) -> None:
@@ -201,6 +205,7 @@ def test_save_as_clones_pinned_media_independently(
     assert orig_media[0]["analyst_note"] == "Original note"
 
 
+# S3-EXT-01: other users, other targets' reviews and unsafe URLs are refused
 def test_media_non_happy_paths_enforce_ownership_and_validation(
     client: TestClient, db: Session
 ) -> None:
@@ -287,6 +292,7 @@ def test_media_non_happy_paths_enforce_ownership_and_validation(
     assert dup_pin.status_code == 422
 
 
+# S3-EXT-03: the Markdown export lists only pinned media
 def test_markdown_export_includes_curated_review_media_only(
     client: TestClient, db: Session
 ) -> None:

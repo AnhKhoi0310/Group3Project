@@ -1,3 +1,5 @@
+// Sprint 3 team feature: S3-EXT-02 review media gallery.
+// Search a story ID (for example S3-016) to find its tests. Map: docs/testing.md
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError, type ApiClient } from "../api/client";
@@ -53,6 +55,7 @@ function makeApi(handlers: {
 }
 
 describe("ReviewMediaPanel", () => {
+  // S3-EXT-02: shows photos, details, safe source links and tabs
   it("renders review photos, metadata, safe source links, and filter tabs", async () => {
     const api = makeApi({ get: async () => SAMPLE_ITEMS });
 
@@ -90,6 +93,7 @@ describe("ReviewMediaPanel", () => {
     expect(screen.getByText("Bob")).toBeInTheDocument();
   });
 
+  // S3-EXT-02: photos can be pinned, annotated and unpinned
   it("pins, annotates, and unpins review photos", async () => {
     const api = makeApi({
       get: async () => [SAMPLE_ITEMS[0]],
@@ -142,6 +146,7 @@ describe("ReviewMediaPanel", () => {
     });
   });
 
+  // S3-EXT-02: empty state and API errors are shown safely
   it("shows a clean empty state and surfaces API errors safely", async () => {
     const emptyApi = makeApi({ get: async () => [] });
     const { rerender } = render(

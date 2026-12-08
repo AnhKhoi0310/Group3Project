@@ -1,3 +1,5 @@
+// Sprint 3: S3-016 review filter rules (rating and date).
+// Search a story ID (for example S3-016) to find its tests. Map: docs/testing.md
 import type { Review } from "../api/reviews";
 import {
   EMPTY_REVIEW_FILTERS,

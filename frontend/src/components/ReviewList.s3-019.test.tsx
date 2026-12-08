@@ -4,6 +4,7 @@ import { createFakeApi } from "../test/fakeAuth";
 import ReviewList from "./ReviewList";
 
 describe("ReviewList S3-019 export filename", () => {
+  // S3-019: the CSV download is named after the analysis
   it("downloads CSV using the slugified analysis name", async () => {
     const api = createFakeApi();
     api.request.mockImplementation(async (path: string) => {

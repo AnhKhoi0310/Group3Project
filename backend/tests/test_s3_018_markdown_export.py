@@ -1,3 +1,5 @@
+# Sprint 3: S3-018 Markdown export of an analysis.
+# Search a story ID (for example S3-016) to find its tests. Map: docs/testing.md
 """S3-018: Markdown analysis export content and ownership boundaries."""
 
 from datetime import datetime
@@ -89,6 +91,7 @@ def seed_analysis_context(db, target_id: int) -> Review:
     return review
 
 
+# S3-018: the export has the name, source, summary, Q&A and evidence
 def test_owner_downloads_markdown_with_analysis_ingestion_qa_and_evidence(client, db):
     target = make_target(client, "token-a")
     review = seed_analysis_context(db, target["id"])
@@ -122,6 +125,7 @@ def test_owner_downloads_markdown_with_analysis_ingestion_qa_and_evidence(client
     assert "Exported from ReviewLens" in markdown
 
 
+# S3-018: User B can't export User A's analysis, and nothing leaks
 def test_markdown_export_is_denied_to_another_user_without_leaking_data(client, db):
     target = make_target(client, "token-a", "Private User A Analysis")
     seed_analysis_context(db, target["id"])
@@ -137,6 +141,7 @@ def test_markdown_export_is_denied_to_another_user_without_leaking_data(client, 
     assert "Excellent espresso" not in response.text
 
 
+# S3-018: exporting requires login
 def test_markdown_export_requires_authentication(client, db):
     target = make_target(client, "token-a")
 
@@ -145,6 +150,7 @@ def test_markdown_export_requires_authentication(client, db):
     assert response.status_code == 401
 
 
+# S3-018: an analysis with no Q&A history still exports
 def test_markdown_export_handles_analysis_without_qa_history(client):
     target = make_target(client, "token-a", "Fresh Cafe")
 
