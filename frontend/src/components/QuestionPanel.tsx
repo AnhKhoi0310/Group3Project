@@ -657,6 +657,18 @@ export default function QuestionPanel({
         className="border-t border-slate-200 bg-white p-3"
       >
         <fieldset disabled={!ready} className="space-y-2 disabled:opacity-60">
+          {websiteAvailable && (
+            <label className="flex items-center gap-2 text-xs text-slate-700">
+              <input
+                type="checkbox"
+                checked={useWebsiteContext}
+                onChange={(event) => setUseWebsiteContext(event.target.checked)}
+                disabled={asking}
+                className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+              />
+              Include business website in this answer
+            </label>
+          )}
           <div
             aria-label="Suggested questions"
             role="group"
