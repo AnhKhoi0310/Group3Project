@@ -182,6 +182,31 @@ def test_switching_targets_builds_fresh_context(db):
     assert llm.call_count == 2
 
 
+def test_website_context_is_included_only_when_explicitly_enabled(db):
+    user = create_user(db, "website-opt-in-user")
+    target = create_target(db, user.id, "Website Context Cafe")
+    create_successful_ingestion(db, target.id)
+    create_review(db, target.id, "Review evidence remains available.")
+    target.website_url = "https://example.com"
+    target.website_content = "WEBSITE_CONTEXT_MENU_AND_HOURS"
+    target.website_status = "found"
+
+    llm = FakeLLM(response="The website lists a menu and opening hours.")
+
+    result = answer_question(
+        session=db,
+        owner_id=user.id,
+        target_id=target.id,
+        question="What does the website say?",
+        llm=llm,
+        use_website_context=True,
+    )
+
+    assert result.status == "answered"
+    assert "WEBSITE_CONTEXT_MENU_AND_HOURS" in llm.last_request["user_prompt"]
+    assert "explicitly enabled" in llm.last_request["system_prompt"]
+
+
 # S2-003, S2-016: another user's reviews never reach the model
 def test_reviews_from_another_users_target_are_never_sent_to_the_model(db):
     owner_a = create_user(db, "owner-a")
