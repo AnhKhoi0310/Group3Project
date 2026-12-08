@@ -676,7 +676,7 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
                 data-focused={focused === review.id || undefined}
                 className={`-mx-3 flex gap-3 rounded-lg px-3 py-4 transition-colors duration-700 ${
                   focused === review.id
-                    ? "bg-amber-50 ring-2 ring-amber-300"
+                    ? "bg-amber-50 ring-2 ring-amber-300 dark:bg-amber-950/40 dark:ring-amber-500"
                     : ""
                 }`}
               >
