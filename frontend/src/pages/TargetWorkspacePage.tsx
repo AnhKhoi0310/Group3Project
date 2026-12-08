@@ -327,7 +327,7 @@ export default function TargetWorkspacePage() {
             <AnalysisName api={api} target={target} onRenamed={setTarget} />
 
             <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-medium text-slate-700">
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-medium text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-indigo-200">
                 {platformLabel}
               </span>
             </div>
