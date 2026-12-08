@@ -189,7 +189,7 @@ def _refresh_existing_review(review: Review, item: dict) -> None:
     if item.get("avatar_url"):
         review.reviewer_avatar_url = item["avatar_url"]
 
-    if item.get("image_urls"):
+    if not review.image_urls and item.get("image_urls"):
         review.image_urls = item["image_urls"]
 
 
