@@ -1,4 +1,4 @@
-"""Discover and extract a small, safe text snapshot of a Google Maps business website."""
+"""Discover and extract a safe text snapshot of a Google Maps business website."""
 from __future__ import annotations
 
 import ipaddress
@@ -22,12 +22,17 @@ class _TextExtractor(HTMLParser):
         self.parts: list[str] = []
         self.hidden_depth = 0
 
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+    def handle_starttag(
+        self, tag: str, attrs: list[tuple[str, str | None]]
+    ) -> None:
         if tag in {"script", "style", "noscript", "svg", "nav", "footer"}:
             self.hidden_depth += 1
 
     def handle_endtag(self, tag: str) -> None:
-        if tag in {"script", "style", "noscript", "svg", "nav", "footer"} and self.hidden_depth:
+        if (
+            tag in {"script", "style", "noscript", "svg", "nav", "footer"}
+            and self.hidden_depth
+        ):
             self.hidden_depth -= 1
 
     def handle_data(self, data: str) -> None:
@@ -94,7 +99,7 @@ def _website_from_maps(source_url: str) -> str | None:
 
 
 def discover_website_context(source_url: str) -> tuple[str | None, str | None]:
-    """Return (website URL, extracted text); unavailable/unsafe sites yield (None, None).
+    """Return URL and text, or (None, None) for unavailable or unsafe sites.
 
     Website discovery is deliberately best-effort: a website failure must never
     turn an otherwise successful review ingestion into a failed ingestion.
@@ -113,7 +118,8 @@ def discover_website_context(source_url: str) -> tuple[str | None, str | None]:
             headers={"User-Agent": "ReviewLensBot/1.0"},
         ) as client:
             with client.stream("GET", website_url) as response:
-                if response.status_code >= 400 or "text/html" not in response.headers.get("content-type", "").lower():
+                content_type = response.headers.get("content-type", "").lower()
+                if response.status_code >= 400 or "text/html" not in content_type:
                     return None, None
                 chunks: list[bytes] = []
                 size = 0
