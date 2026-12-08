@@ -263,7 +263,7 @@ export default function TargetWorkspacePage() {
 
     try {
       const latest = await startIngestion(api, target.id);
-      setTarget(await getTarget(api, String(target.id)));
+      try {\n        setTarget(await getTarget(api, String(target.id)));\n      } catch {\n        // The ingestion result remains authoritative if refreshing target metadata fails.\n      }
 
       // Keep the page tolerant of older mocked API responses during migration.
       setAttempt({
