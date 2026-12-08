@@ -1,5 +1,5 @@
 from app.services.qa import _build_user_prompt
-from app.services.website_context import _TextExtractor, _public_https_url
+from app.services.website_context import _public_https_url, _TextExtractor
 
 
 def test_website_text_extractor_omits_scripts_and_navigation():
