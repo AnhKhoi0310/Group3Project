@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.adapters.identity import VerifiedIdentity
+from app.adapters.identity import InvalidTokenError, VerifiedIdentity
 from app.auth import get_token_verifier
 from app.db import get_session
 from app.main import app
@@ -13,30 +13,32 @@ from app.models import (
     TargetMediaPin,
 )
 
+USER_A = VerifiedIdentity(uid="uid-a", email="a@example.com")
+USER_B = VerifiedIdentity(uid="uid-b", email="b@example.com")
+GOOD_URL = "https://www.google.com/maps/place/Sample+Cafe/data=!1s0x1:0x2"
+
 
 class FakeVerifier:
+    tokens = {"token-a": USER_A, "token-b": USER_B}
+
     def verify(self, token: str) -> VerifiedIdentity:
-        if token == "token-a":
-            return VerifiedIdentity(firebase_uid="uid-a", email="a@example.com")
-        if token == "token-b":
-            return VerifiedIdentity(firebase_uid="uid-b", email="b@example.com")
-        raise ValueError("Invalid token")
+        if token not in self.tokens:
+            raise InvalidTokenError
+        return self.tokens[token]
+
+    def revoke(self, uid: str) -> None:
+        pass
 
 
 @pytest.fixture
-def client(db: Session, monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setenv("DATABASE_URL", "mysql+pymysql://test:test@localhost/test")
-    monkeypatch.setenv("FIREBASE_PROJECT_ID", "test-project")
-    monkeypatch.setenv("FIREBASE_CREDENTIALS_PATH", "secrets/test.json")
-    monkeypatch.setenv("REVIEW_PROVIDER_API_KEY", "test-key")
+def client(db: Session, session_factory):
+    def session_override():
+        with session_factory() as session:
+            yield session
 
-    def override_session():
-        yield db
-
-    app.dependency_overrides[get_session] = override_session
-    app.dependency_overrides[get_token_verifier] = FakeVerifier
-    with TestClient(app) as test_client:
-        yield test_client
+    app.dependency_overrides[get_token_verifier] = lambda: FakeVerifier()
+    app.dependency_overrides[get_session] = session_override
+    yield TestClient(app)
     app.dependency_overrides.clear()
 
 
@@ -47,11 +49,7 @@ def bearer(token: str) -> dict[str, str]:
 def make_target(client: TestClient, token: str, name: str = "Sample Cafe") -> dict:
     response = client.post(
         "/api/targets",
-        json={
-            "name": name,
-            "platform": PLATFORM_GOOGLE_MAPS,
-            "source_url": "https://www.google.com/maps/place/Sample+Cafe",
-        },
+        json={"name": name, "source_url": GOOD_URL},
         headers=bearer(token),
     )
     assert response.status_code == 201
@@ -99,7 +97,6 @@ def test_owner_can_list_pin_annotate_and_unpin_media(
     reviews = seed_reviews_with_photos(db, target["id"])
     photo_url = "https://lh3.googleusercontent.com/p/latte-1=w800"
 
-    # Initial listing shows unpinned photos with verified source_url
     initial = client.get(
         f"/api/targets/{target['id']}/media",
         headers=bearer("token-a"),
@@ -113,7 +110,6 @@ def test_owner_can_list_pin_annotate_and_unpin_media(
     assert items[0]["is_pinned"] is False
     assert items[0]["pin_id"] is None
 
-    # Pin the photo with an analyst note
     pinned = client.post(
         f"/api/targets/{target['id']}/media/pins",
         json={
@@ -127,7 +123,6 @@ def test_owner_can_list_pin_annotate_and_unpin_media(
     pin_body = pinned.json()
     assert pin_body["analyst_note"] == "Highlights signature espresso presentation"
 
-    # Listing reflects pinned status and note
     after_pin = client.get(
         f"/api/targets/{target['id']}/media",
         headers=bearer("token-a"),
@@ -138,7 +133,6 @@ def test_owner_can_list_pin_annotate_and_unpin_media(
     assert pinned_item["pin_id"] == pin_body["id"]
     assert pinned_item["analyst_note"] == "Highlights signature espresso presentation"
 
-    # Update analyst note via PATCH
     patched = client.patch(
         f"/api/targets/{target['id']}/media/pins/{pin_body['id']}",
         json={"analyst_note": "Updated note for client report"},
@@ -147,7 +141,6 @@ def test_owner_can_list_pin_annotate_and_unpin_media(
     assert patched.status_code == 200
     assert patched.json()["analyst_note"] == "Updated note for client report"
 
-    # Unpin via DELETE
     deleted = client.delete(
         f"/api/targets/{target['id']}/media/pins/{pin_body['id']}",
         headers=bearer("token-a"),
@@ -195,7 +188,6 @@ def test_save_as_clones_pinned_media_independently(
     assert copy_media[0]["is_pinned"] is True
     assert copy_media[0]["analyst_note"] == "Original note"
 
-    # Mutating the copy's pin does not mutate the original's pin
     client.patch(
         f"/api/targets/{copy_id}/media/pins/{copy_media[0]['pin_id']}",
         json={"analyst_note": "Modified on copy only"},
@@ -212,8 +204,8 @@ def test_save_as_clones_pinned_media_independently(
 def test_media_non_happy_paths_enforce_ownership_and_validation(
     client: TestClient, db: Session
 ) -> None:
-    """S3-EXT-01 non-happy-path: rejects cross-user access,
-    cross-target reviews, and unsafe URLs."""
+    """S3-EXT-01 non-happy-path: rejects cross-user access, cross-target reviews,
+    and unsafe URLs."""
     target_a = make_target(client, "token-a", name="User A Cafe")
     target_b = make_target(client, "token-b", name="User B Cafe")
     reviews_a = seed_reviews_with_photos(db, target_a["id"])
@@ -227,10 +219,8 @@ def test_media_non_happy_paths_enforce_ownership_and_validation(
     assert pin_resp.status_code == 201
     pin_id = pin_resp.json()["id"]
 
-    # 1. Unauthenticated access returns 401
     assert client.get(f"/api/targets/{target_a['id']}/media").status_code == 401
 
-    # 2. Cross-user GET, POST, PATCH, DELETE return 404
     assert (
         client.get(
             f"/api/targets/{target_a['id']}/media",
@@ -262,7 +252,6 @@ def test_media_non_happy_paths_enforce_ownership_and_validation(
         == 404
     )
 
-    # 3. Pinning a review_id belonging to another target is rejected (422)
     cross_target_pin = client.post(
         f"/api/targets/{target_b['id']}/media/pins",
         json={"review_id": reviews_a[0].id, "image_url": photo_url},
@@ -270,7 +259,6 @@ def test_media_non_happy_paths_enforce_ownership_and_validation(
     )
     assert cross_target_pin.status_code == 422
 
-    # 4. Unsafe URL scheme (javascript:) is rejected (422)
     unsafe_url_pin = client.post(
         f"/api/targets/{target_a['id']}/media/pins",
         json={
@@ -281,7 +269,6 @@ def test_media_non_happy_paths_enforce_ownership_and_validation(
     )
     assert unsafe_url_pin.status_code == 422
 
-    # 5. Unverified URL not present on that review is rejected (422)
     unverified_url_pin = client.post(
         f"/api/targets/{target_a['id']}/media/pins",
         json={
@@ -292,7 +279,6 @@ def test_media_non_happy_paths_enforce_ownership_and_validation(
     )
     assert unverified_url_pin.status_code == 422
 
-    # 6. Duplicate pin on the same target/review/URL is rejected (422)
     dup_pin = client.post(
         f"/api/targets/{target_a['id']}/media/pins",
         json={"review_id": reviews_a[0].id, "image_url": photo_url},
