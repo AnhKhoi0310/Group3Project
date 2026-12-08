@@ -5,6 +5,8 @@ export interface AnalysisTarget {
   name: string;
   platform: string;
   source_url: string;
+  website_url?: string | null;
+  website_status?: "found" | "not_found";
   created_at: string;
 }
 
