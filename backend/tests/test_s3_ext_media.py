@@ -174,7 +174,7 @@ def test_save_as_clones_pinned_media_independently(
     assert pin_resp.status_code == 201
 
     copy_resp = client.post(
-        f"/api/targets/{original['id']}/save-as",
+        f"/api/targets/{original['id']}/copy",
         json={"name": "Cloned Roastery"},
         headers=bearer("token-a"),
     )
