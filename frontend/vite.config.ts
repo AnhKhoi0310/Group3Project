@@ -5,6 +5,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
+    allowedHosts: ["cheerful-appreciation-production-edc59397.up.railway.app"],
     // Docker on Windows and macOS doesn't pass file-change events into the
     // container, so docker-compose.yml turns on polling to pick up edits.
     watch:
