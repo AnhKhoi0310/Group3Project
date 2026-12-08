@@ -1,8 +1,9 @@
 """Review and ingestion API tests against real MySQL. Needs TEST_DATABASE_URL."""
 
-import pytest
 import csv
 import io
+
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.exc import OperationalError
