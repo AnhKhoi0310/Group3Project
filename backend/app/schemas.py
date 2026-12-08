@@ -188,4 +188,6 @@ class TargetRead(BaseModel):
     name: str
     platform: str
     source_url: str
+    website_url: str | None = None
+    website_status: str = "not_found"
     created_at: datetime
