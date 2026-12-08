@@ -30,16 +30,16 @@ describe("ReviewList S3-019 export filename", () => {
 
     try {
       render(<ReviewList api={api} targetId="1" refreshKey={0} />);
-      fireEvent.click(await screen.findByRole("button", { name: "Export CSV" }));
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Export CSV" }),
+      );
 
       await waitFor(() => {
         expect(api.download).toHaveBeenCalledWith(
           "/api/targets/1/reviews/export",
         );
       });
-      expect(downloadedFilename).toBe(
-        "blue-bottle-mint-plaza-reviews.csv",
-      );
+      expect(downloadedFilename).toBe("blue-bottle-mint-plaza-reviews.csv");
       expect(createObjectURL).toHaveBeenCalledTimes(1);
       expect(revokeObjectURL).toHaveBeenCalledWith("blob:s3-019");
     } finally {
