@@ -1,5 +1,8 @@
 """Review and ingestion API tests against real MySQL. Needs TEST_DATABASE_URL."""
 
+import csv
+import io
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
@@ -426,3 +429,128 @@ def test_invalid_review_input_is_rejected_without_persistence(client, db, payloa
 
     assert response.status_code == 422
     assert review_count(db) == 0
+
+
+# S3-017: Export the full persisted review dataset as CSV.
+def test_owner_can_export_reviews_as_csv(client):
+    target = make_target(client, "token-a", "Export cafe")
+
+    texts = [
+        'Great coffee, friendly staff and "excellent" service',
+        "First line\nSecond line",
+        "=1+1",
+    ]
+
+    for index, text in enumerate(texts):
+        created = client.post(
+            f"/api/targets/{target['id']}/reviews",
+            json={"text": text, "rating": index + 3},
+            headers=bearer("token-a"),
+        )
+        assert created.status_code == 201
+
+    response = client.get(
+        f"/api/targets/{target['id']}/reviews/export",
+        headers=bearer("token-a"),
+    )
+
+    assert response.status_code == 200
+    assert "text/csv" in response.headers["content-type"]
+    assert "attachment" in response.headers["content-disposition"]
+    assert response.headers["cache-control"] == "no-store"
+
+    rows = list(csv.DictReader(io.StringIO(response.text)))
+
+    assert len(rows) == 3
+    assert set(rows[0]) == {
+        "review_id",
+        "source_review_id",
+        "source_platform",
+        "reviewer_name",
+        "rating",
+        "text",
+        "review_date",
+        "created_at",
+    }
+
+    exported_texts = {row["text"] for row in rows}
+
+    # Commas, quotation marks, and multiline text are preserved.
+    assert texts[0] in exported_texts
+    assert texts[1] in exported_texts
+
+    # Spreadsheet formula text is safely escaped.
+    assert "'=1+1" in exported_texts
+
+
+# S3-017: Exporting an empty dataset produces a valid header-only file.
+def test_empty_target_exports_csv_headers(client):
+    target = make_target(client, "token-a", "Empty cafe")
+
+    response = client.get(
+        f"/api/targets/{target['id']}/reviews/export",
+        headers=bearer("token-a"),
+    )
+
+    assert response.status_code == 200
+
+    reader = csv.DictReader(io.StringIO(response.text))
+
+    assert reader.fieldnames is not None
+    assert "review_id" in reader.fieldnames
+    assert "text" in reader.fieldnames
+    assert list(reader) == []
+
+
+# S3-017: An owner can export more than 50 persisted reviews.
+def test_export_includes_more_than_50_reviews(client):
+    target = make_target(client, "token-a", "Large cafe")
+
+    for index in range(75):
+        response = client.post(
+            f"/api/targets/{target['id']}/reviews",
+            json={"text": f"Review number {index + 1}", "rating": 4},
+            headers=bearer("token-a"),
+        )
+        assert response.status_code == 201
+
+    response = client.get(
+        f"/api/targets/{target['id']}/reviews/export",
+        headers=bearer("token-a"),
+    )
+
+    assert response.status_code == 200
+
+    rows = list(csv.DictReader(io.StringIO(response.text)))
+
+    assert len(rows) == 75
+    assert {row["text"] for row in rows} == {
+        f"Review number {index + 1}" for index in range(75)
+    }
+
+
+# S3-017: Another user's reviews must never be exported.
+def test_foreign_target_csv_export_is_denied(client):
+    target = make_target(client, "token-a", "Private cafe")
+
+    created = client.post(
+        f"/api/targets/{target['id']}/reviews",
+        json={"text": "Private customer feedback", "rating": 5},
+        headers=bearer("token-a"),
+    )
+    assert created.status_code == 201
+
+    foreign = client.get(
+        f"/api/targets/{target['id']}/reviews/export",
+        headers=bearer("token-b"),
+    )
+
+    missing = client.get(
+        "/api/targets/999999/reviews/export",
+        headers=bearer("token-b"),
+    )
+
+    assert foreign.status_code == missing.status_code == 404
+    assert foreign.json() == missing.json()
+    assert foreign.json()["code"] == "target_not_found"
+    assert "Private customer feedback" not in foreign.text

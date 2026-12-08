@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ApiError, type ApiClient } from "../api/client";
-import { listReviews, type Review } from "../api/reviews";
+import { exportReviews, listReviews, type Review } from "../api/reviews";
 import Avatar from "./Avatar";
 import ErrorMessage from "./ErrorMessage";
 import PhotoLightbox, { type Photo } from "./PhotoLightbox";
@@ -134,6 +134,8 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
   const searchId = useId();
   const sortId = useId();
   const [reviews, setReviews] = useState<Review[] | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [stars, setStars] = useState<number | null>(null);
@@ -272,6 +274,39 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
     setFilterError("");
   }
 
+  // S3-017: Export the full persisted dataset, not the filtered view.
+  async function handleExport() {
+    if (exporting) return;
+
+    setExporting(true);
+    setExportError("");
+
+    try {
+      const blob = await exportReviews(api, targetId);
+      const url = URL.createObjectURL(blob);
+
+      try {
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `reviewlens-target-${targetId}-reviews.csv`;
+
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    } catch (caught: unknown) {
+      setExportError(
+        caught instanceof ApiError
+          ? caught.message
+          : "We couldn't export the reviews. Please try again.",
+      );
+    } finally {
+      setExporting(false);
+    }
+  }
+
   const chip = (active: boolean) =>
     `rounded-full border px-2.5 py-1 text-xs font-medium transition ${
       active
@@ -285,9 +320,29 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
       className="flex flex-col rounded-lg border border-slate-200 bg-white"
     >
       <div className="space-y-3 border-b border-slate-200 p-6 pb-4">
-        <h2 id="saved-reviews" className="text-lg font-semibold">
-          Saved reviews{reviews ? ` (${reviews.length})` : ""}
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="saved-reviews" className="text-lg font-semibold">
+            Saved reviews{reviews ? ` (${reviews.length})` : ""}
+          </h2>
+
+          {!error && reviews !== null && (
+            <button
+              type="button"
+              onClick={handleExport}
+              disabled={exporting}
+              className="rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {exporting ? "Exporting..." : "Export CSV"}
+            </button>
+          )}
+        </div>
+
+        {exportError && (
+          <p role="alert" className="text-sm text-red-700">
+            {exportError}
+          </p>
+        )}
+
         {/* S3-016: Preview the same filtered dataset shown below. */}
         {!error && reviews !== null && (
           <section

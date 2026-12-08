@@ -87,4 +87,89 @@ describe("createApiClient", () => {
     expect((error as ApiError).code).toBe("network_error");
     expect((error as ApiError).message).not.toContain("Failed to fetch");
   });
+
+  // S3-017: CSV downloads use the current user's authentication token.
+  it("downloads CSV files with the current bearer token", async () => {
+    const csv = "review_id,rating,text\n1,5,Great service\n";
+    const fetchMock = vi.fn(
+      async (..._args: [string, RequestInit]): Promise<Response> => {
+        void _args;
+
+        return new Response(csv, {
+          status: 200,
+          headers: { "Content-Type": "text/csv" },
+        });
+      },
+    );
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    const api = createApiClient("http://api.test", async () => "token-a");
+
+    const blob = await api.download("/api/targets/1/reviews/export");
+
+    // Check the actual CSV contents rather than relying on Blob identity
+    // across different JavaScript environments.
+    expect(blob.size).toBeGreaterThan(0);
+    expect(blob.type).toContain("text/csv");
+    expect(await blob.text()).toBe(csv);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    const [url, init] = fetchMock.mock.calls[0];
+
+    expect(url).toBe("http://api.test/api/targets/1/reviews/export");
+    expect(new Headers(init.headers).get("Authorization")).toBe(
+      "Bearer token-a",
+    );
+  });
+
+  // S3-017: Access-denied downloads must not return a CSV file.
+  it("rejects CSV downloads when target access is denied", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        return new Response(
+          JSON.stringify({
+            code: "target_not_found",
+            message: "We couldn't find that target.",
+          }),
+          {
+            status: 404,
+            headers: { "Content-Type": "application/json" },
+          },
+        );
+      }),
+    );
+
+    const api = createApiClient("http://api.test", async () => "token-b");
+
+    await expect(
+      api.download("/api/targets/1/reviews/export"),
+    ).rejects.toMatchObject({
+      status: 404,
+      code: "target_not_found",
+      message: "We couldn't find that target.",
+    });
+  });
+
+  // S3-017: Network failures must produce a safe user-facing error.
+  it("handles network failures during CSV downloads", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("Secret network details");
+      }),
+    );
+
+    const api = createApiClient("http://api.test", async () => "token-a");
+
+    await expect(
+      api.download("/api/targets/1/reviews/export"),
+    ).rejects.toMatchObject({
+      code: "network_error",
+      message:
+        "We couldn't reach ReviewLens. Check your connection and try again.",
+    });
+  });
 });

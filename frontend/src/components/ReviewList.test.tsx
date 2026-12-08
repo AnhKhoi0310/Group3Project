@@ -1,6 +1,12 @@
 // Sprint 1: S1-022 saved reviews. Sprint 2 extra: scrolling list (tagged below).
 // Search a story ID (for example S2-016) to find its tests. Map: docs/testing.md
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { ApiError } from "../api/client";
 import type { Review } from "../api/reviews";
 import { createFakeApi } from "../test/fakeAuth";
@@ -393,5 +399,103 @@ describe("ReviewList", () => {
     expect(
       screen.getByRole("heading", { name: "Saved reviews (75)" }),
     ).toBeVisible();
+  });
+
+  // S3-017: Exporting downloads the CSV for the selected AnalysisTarget.
+  it("downloads the selected target's reviews as CSV", async () => {
+    const api = createFakeApi();
+    api.request.mockResolvedValue([review(1), review(2)]);
+
+    const csv = "review_id,rating,text\n1,5,Great service\n";
+    const download = vi.fn(async () => new Blob([csv], { type: "text/csv" }));
+    api.download = download;
+
+    const createObjectURL = vi.fn(() => "blob:test-export");
+    const revokeObjectURL = vi.fn();
+
+    vi.stubGlobal(
+      "URL",
+      Object.assign(class extends URL {}, {
+        createObjectURL,
+        revokeObjectURL,
+      }),
+    );
+
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => {});
+
+    try {
+      renderList(api);
+
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Export CSV" }),
+      );
+
+      await waitFor(() => {
+        expect(download).toHaveBeenCalledWith("/api/targets/1/reviews/export");
+      });
+
+      expect(createObjectURL).toHaveBeenCalledTimes(1);
+      expect(revokeObjectURL).toHaveBeenCalledWith("blob:test-export");
+      expect(clickSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      clickSpy.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  // S3-017: Exporting is independent of the applied review filters.
+  it("exports the full dataset even when reviews are filtered", async () => {
+    const api = createFakeApi();
+    api.request.mockResolvedValue([
+      review(1, { rating: 5 }),
+      review(2, { rating: 2 }),
+    ]);
+
+    const download = vi.fn(() => new Promise<Blob>(() => {}));
+    api.download = download;
+
+    renderList(api);
+
+    await screen.findByText("Showing 2 of 2 reviews");
+
+    fireEvent.change(screen.getByLabelText("Minimum rating"), {
+      target: { value: "5" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+
+    expect(screen.getByText("Showing 1 of 2 reviews")).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+
+    expect(download).toHaveBeenCalledWith("/api/targets/1/reviews/export");
+
+    expect(screen.getByRole("button", { name: "Exporting..." })).toBeDisabled();
+  });
+
+  // S3-017: Failed downloads display a friendly error.
+  it("shows an error when CSV export fails", async () => {
+    const api = createFakeApi();
+    api.request.mockResolvedValue([review(1)]);
+
+    api.download = vi.fn(async () => {
+      throw new ApiError(
+        500,
+        "unexpected",
+        "We couldn't export reviews right now.",
+      );
+    });
+
+    renderList(api);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Export CSV" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "We couldn't export reviews right now.",
+    );
+
+    expect(screen.getByRole("button", { name: "Export CSV" })).toBeEnabled();
   });
 });
