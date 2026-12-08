@@ -109,6 +109,7 @@ def get_review_fetcher() -> Callable[[str], list[dict]]:
         limit = min(get_settings().ingestion_max_reviews, PROVIDER_MAX_REVIEWS)
         return fetch_reviews_from_url(source_url, limit=limit)
 
+    setattr(fetch, "reviewlens_live_provider", True)
     return fetch
 
 
@@ -204,12 +205,13 @@ def start_ingestion(
             message,
         ) from None
 
-    website_url, website_content = discover_website_context(target.source_url)
-    target.website_url = website_url
-    target.website_content = website_content
-    target.website_status = (
-        "found" if website_url and website_content else "not_found"
-    )
+    if getattr(fetch, "reviewlens_live_provider", False):
+        website_url, website_content = discover_website_context(target.source_url)
+        target.website_url = website_url
+        target.website_content = website_content
+        target.website_status = (
+            "found" if website_url and website_content else "not_found"
+        )
 
     try:
         save_reviews(
