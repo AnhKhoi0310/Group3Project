@@ -32,8 +32,8 @@ from app.repositories.reviews import (
 from app.repositories.targets import get_target_for_owner
 from app.schemas import ReviewCreate
 from app.services.ingestion import IngestionError, collect_reviews
-from app.services.website_context import discover_website_context
 from app.services.markdown_export import filename_slug
+from app.services.website_context import discover_website_context
 
 logger = logging.getLogger(__name__)
 
@@ -109,7 +109,7 @@ def get_review_fetcher() -> Callable[[str], list[dict]]:
         limit = min(get_settings().ingestion_max_reviews, PROVIDER_MAX_REVIEWS)
         return fetch_reviews_from_url(source_url, limit=limit)
 
-    setattr(fetch, "reviewlens_live_provider", True)
+    fetch.reviewlens_live_provider = True
     return fetch
 
 
