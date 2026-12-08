@@ -263,6 +263,7 @@ export default function TargetWorkspacePage() {
 
     try {
       const latest = await startIngestion(api, target.id);
+      setTarget(await getTarget(api, String(target.id)));
 
       // Keep the page tolerant of older mocked API responses during migration.
       setAttempt({
@@ -331,6 +332,11 @@ export default function TargetWorkspacePage() {
               </span>
             </div>
 
+            <p role="status" className="mt-2 text-xs text-slate-600">
+              {target.website_status === "found" && target.website_url ? (
+                <>Website found: <a href={target.website_url} target="_blank" rel="noreferrer" className="text-indigo-700 underline">{target.website_url}</a></>
+              ) : "Website not found"}
+            </p>
             <p className="mt-2 text-sm text-slate-600">
               <a
                 href={target.source_url}
@@ -454,6 +460,7 @@ export default function TargetWorkspacePage() {
           targetName={target.name}
           platformLabel={platformLabel}
           reviewCount={reviewCount}
+          websiteAvailable={target.website_status === "found" && Boolean(target.website_url)}
           collecting={isProcessing}
           onCollect={collect}
           onClose={closeChat}
