@@ -1,7 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import AnalysisTarget, IngestionAttempt, Review
+from app.models import AnalysisTarget, IngestionAttempt, Review, TargetMediaPin
 
 
 def create_target(
@@ -97,9 +97,10 @@ def copy_target_for_owner(
     """Save As (S3-003): copy an owned analysis under a new name.
 
     The copy is a new analysis with its own id. It starts with copies of the
-    source's current reviews and ingestion history, so its summary, review
-    list and Q&A match the original. Q&A history is not copied. Everything is
-    written in one transaction, so a failure leaves no partial copy.
+    source's current reviews, pinned media, and ingestion history, so its
+    summary, review list, media gallery, and Q&A match the original. Q&A
+    history is not copied. Everything is written in one transaction, so a
+    failure leaves no partial copy.
     """
     source = get_target_for_owner(session, target_id, owner_id)
     if source is None:
@@ -114,12 +115,35 @@ def copy_target_for_owner(
     session.add(copy)
     session.flush()
 
+    review_id_map: dict[int, Review] = {}
     reviews = session.scalars(select(Review).where(Review.target_id == source.id))
     for review in reviews:
         fields = {field: getattr(review, field) for field in REVIEW_COPY_FIELDS}
         if fields["image_urls"] is not None:
             fields["image_urls"] = list(fields["image_urls"])
-        session.add(Review(target_id=copy.id, **fields))
+        cloned_review = Review(target_id=copy.id, **fields)
+        session.add(cloned_review)
+        review_id_map[review.id] = cloned_review
+
+    session.flush()
+
+    pins = session.scalars(
+        select(TargetMediaPin)
+        .where(TargetMediaPin.target_id == source.id)
+        .order_by(TargetMediaPin.id)
+    )
+    for pin in pins:
+        cloned_review = review_id_map.get(pin.review_id)
+        if cloned_review is not None:
+            session.add(
+                TargetMediaPin(
+                    target_id=copy.id,
+                    review_id=cloned_review.id,
+                    image_url=pin.image_url,
+                    analyst_note=pin.analyst_note,
+                    created_at=pin.created_at,
+                )
+            )
 
     attempts = session.scalars(
         select(IngestionAttempt)
