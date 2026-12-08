@@ -43,6 +43,7 @@ def render_analysis_markdown(
     latest_attempt: IngestionAttempt | None,
     qa_history: list,
     exported_at: datetime,
+    pinned_media: list | None = None,
 ) -> str:
     """Render an owned target and its persisted context as Markdown.
 
@@ -101,6 +102,38 @@ def render_analysis_markdown(
                 f"{_escape_markdown(latest_attempt.failure_category)}"
             )
 
+    curated = list(pinned_media or [])
+    lines.extend(["", "## Curated review media", ""])
+    if not curated:
+        lines.append("No review media has been pinned for this analysis.")
+    else:
+        lines.append(f"**{len(curated)} pinned photo(s)**")
+        for index, item in enumerate(curated, start=1):
+            reviewer = item.reviewer_name or "Anonymous"
+            header = (
+                f"{index}. Review #{item.review_id} · "
+                f"{_escape_markdown(reviewer)} · {item.rating:g} / 5"
+            )
+            if item.review_date:
+                header += f" · {_escape_markdown(item.review_date)}"
+            lines.extend(
+                [
+                    "",
+                    f"### {header}",
+                    "",
+                    f"- **Image URL:** {_escape_markdown(item.image_url)}",
+                    f"- **Source listing:** {_escape_markdown(item.source_url)}",
+                ]
+            )
+            if item.analyst_note:
+                lines.extend(
+                    [
+                        "",
+                        "**Analyst note**",
+                        "",
+                        _quote(item.analyst_note),
+                    ]
+                )
     lines.extend(["", "## Saved Q&A history", ""])
     if not qa_history:
         lines.append("No questions or answers have been saved for this analysis.")
