@@ -111,11 +111,7 @@ def test_review_without_photos_lists_an_empty_photo_list(client, fetcher):
     assert (review["reviewer_avatar_url"], review["image_urls"]) == (None, [])
 
 
-<<<<<<< Updated upstream
-# Photos: re-collecting refreshes review fields and fills in missing photos
-=======
 # Photos: re-collecting updates review fields and fills in missing photos
->>>>>>> Stashed changes
 def test_recollecting_updates_review_and_fills_in_photos(
     client, fetcher, session_factory
 ):
@@ -131,11 +127,7 @@ def test_recollecting_updates_review_and_fills_in_photos(
         rows = list(rows)
 
     assert len(rows) == 1
-<<<<<<< Updated upstream
-    assert second["reviews_found"] == 1  # found again, but not saved twice
-=======
     assert second["reviews_found"] == 1
->>>>>>> Stashed changes
     assert (rows[0].text, rows[0].rating) == ("Edited text upstream.", 5)
     assert rows[0].reviewer_avatar_url == AVATAR
     assert rows[0].image_urls == [PHOTO_1, PHOTO_2]
