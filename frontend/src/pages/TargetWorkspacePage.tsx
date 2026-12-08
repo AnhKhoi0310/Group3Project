@@ -137,15 +137,15 @@ function getDisplayStatus(
 function getStatusBadgeClasses(status: DisplayIngestionStatus): string {
   switch (status) {
     case "Succeeded":
-      return "border-emerald-300 bg-emerald-50 text-emerald-800";
+      return "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-300";
     case "Partial success":
-      return "border-amber-300 bg-amber-50 text-amber-800";
+      return "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-300";
     case "Failed":
-      return "border-rose-300 bg-rose-50 text-rose-800";
+      return "border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-700 dark:bg-rose-950 dark:text-rose-300";
     case "Processing":
-      return "border-indigo-300 bg-indigo-50 text-indigo-800";
+      return "border-indigo-300 bg-indigo-50 text-indigo-800 dark:border-indigo-700 dark:bg-indigo-950 dark:text-indigo-300";
     default:
-      return "border-slate-300 bg-slate-100 text-slate-700";
+      return "border-slate-300 bg-slate-100 text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300";
   }
 }
 
@@ -290,7 +290,10 @@ export default function TargetWorkspacePage() {
       <div className="space-y-6">
         <h1 className="text-2xl font-semibold">Analysis workspace</h1>
         <ErrorMessage message={error} />
-        <Link to="/targets" className="text-sm font-medium text-indigo-700">
+        <Link
+          to="/targets"
+          className="text-sm font-medium text-indigo-700 dark:text-indigo-300"
+        >
           Back to your targets
         </Link>
       </div>
@@ -317,11 +320,9 @@ export default function TargetWorkspacePage() {
       </aside>
 
       <div className="min-w-0 flex-1 space-y-6">
-        <div className="space-y-4 rounded-lg border border-slate-200 bg-white p-6">
+        <div className="space-y-4 rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900 p-6">
           <div>
-            <Link to="/targets" className="text-sm font-medium text-indigo-700">
-              Back to your targets
-            </Link>
+            <Link to="/targets">Back to your targets</Link>
 
             <AnalysisName api={api} target={target} onRenamed={setTarget} />
 
@@ -374,7 +375,7 @@ export default function TargetWorkspacePage() {
         <div className="grid items-start gap-6 xl:grid-cols-2">
           <section
             aria-labelledby="ingestion-status-heading"
-            className="space-y-4 rounded-lg border border-slate-200 bg-white p-6"
+            className="space-y-4 rounded-lg border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-900"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2
@@ -394,7 +395,7 @@ export default function TargetWorkspacePage() {
               </span>
             </div>
 
-            <p className="text-sm text-slate-700">
+            <p className="text-sm text-slate-700 dark:text-slate-300">
               {describeDatasetReadiness(displayStatus, attempt)}
             </p>
 
@@ -411,7 +412,10 @@ export default function TargetWorkspacePage() {
             {ingestError && <ErrorMessage message={ingestError} />}
 
             {attempt?.status === "succeeded" && (
-              <p role="status" className="text-sm text-slate-700">
+              <p
+                role="status"
+                className="text-sm text-slate-700 dark:text-slate-300"
+              >
                 {describeAttempt(attempt)}
               </p>
             )}

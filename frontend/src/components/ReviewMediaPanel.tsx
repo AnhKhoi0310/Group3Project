@@ -189,14 +189,14 @@ export default function ReviewMediaPanel({
   return (
     <section
       aria-labelledby="review-media-heading"
-      className="space-y-4 rounded-lg border border-slate-200 bg-white p-6"
+      className="space-y-4 rounded-lg border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-900"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 id="review-media-heading" className="text-lg font-semibold">
             Review media for {targetName}
           </h2>
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-slate-600 dark:text-slate-400">
             Browse customer-uploaded photos, pin key visual evidence, and verify
             the original listing.
           </p>
@@ -206,7 +206,7 @@ export default function ReviewMediaPanel({
           <div
             role="tablist"
             aria-label="Filter review media"
-            className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1 text-sm"
+            className="inline-flex rounded-lg border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800 p-1 text-sm dark:border-slate-700 dark:bg-slate-800"
           >
             <button
               type="button"
@@ -218,8 +218,8 @@ export default function ReviewMediaPanel({
               }}
               className={`rounded-md px-3 py-1 font-medium transition ${
                 filter === "all"
-                  ? "bg-white text-slate-900 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
+                  ? "bg-white text-slate-900 shadow-xs dark:bg-indigo-950 dark:text-indigo-200"
+                  : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
               }`}
             >
               All photos ({allItems.length})
@@ -234,8 +234,8 @@ export default function ReviewMediaPanel({
               }}
               className={`rounded-md px-3 py-1 font-medium transition ${
                 filter === "pinned"
-                  ? "bg-white text-slate-900 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
+                  ? "bg-white text-slate-900 shadow-xs dark:bg-indigo-950 dark:text-indigo-200"
+                  : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
               }`}
             >
               Pinned evidence ({pinnedItems.length})
@@ -248,12 +248,14 @@ export default function ReviewMediaPanel({
       {actionError && <ErrorMessage message={actionError} />}
 
       {!loadError && items === null && (
-        <p className="text-sm text-slate-600">Loading review photos…</p>
+        <p className="text-sm text-slate-600 dark:text-slate-400">
+          Loading review photos…
+        </p>
       )}
 
       {items && items.length === 0 && (
-        <div className="rounded-md border border-dashed border-slate-200 bg-slate-50 p-5 text-sm text-slate-600">
-          <p className="font-medium text-slate-800">
+        <div className="rounded-md border border-dashed border-slate-200 bg-slate-50 p-5 text-sm text-slate-600 dark:text-slate-400">
+          <p className="font-medium text-slate-800 dark:text-slate-100">
             No review photos available yet
           </p>
           <p className="mt-1">
@@ -264,7 +266,7 @@ export default function ReviewMediaPanel({
       )}
 
       {items && items.length > 0 && visibleItems.length === 0 && (
-        <p className="rounded-md border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
+        <p className="rounded-md border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800 p-4 text-sm text-slate-600 dark:text-slate-400">
           No pinned evidence yet. Switch to All photos to pin key customer
           photos.
         </p>
@@ -283,10 +285,10 @@ export default function ReviewMediaPanel({
             return (
               <li
                 key={key}
-                className={`flex flex-col justify-between overflow-hidden rounded-lg border bg-white ${
+                className={`flex flex-col justify-between overflow-hidden rounded-lg border bg-white dark:bg-slate-800 ${
                   item.is_pinned
-                    ? "border-indigo-300 ring-1 ring-indigo-200"
-                    : "border-slate-200"
+                    ? "border-indigo-300 ring-1 ring-indigo-200 dark:border-indigo-600 dark:ring-indigo-700"
+                    : "border-slate-200 dark:border-slate-700"
                 }`}
               >
                 <div>
@@ -314,21 +316,21 @@ export default function ReviewMediaPanel({
 
                   <div className="space-y-2 p-3.5 text-sm">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-medium text-slate-900">
+                      <span className="font-medium text-slate-900 dark:text-slate-100">
                         {item.reviewer_name ?? "Anonymous"}
                       </span>
                       <Stars rating={item.rating} className="text-xs" />
                     </div>
 
                     {item.review_date && (
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
                         {item.review_date}
                       </p>
                     )}
 
                     {item.is_pinned && !isEditing && item.analyst_note && (
-                      <p className="rounded-md bg-indigo-50/70 p-2 text-xs text-slate-700">
-                        <span className="font-semibold text-indigo-950">
+                      <p className="rounded-md bg-indigo-50/70 p-2 text-xs text-slate-700 dark:bg-indigo-950/50 dark:text-slate-200">
+                        <span className="font-semibold text-indigo-950 dark:text-indigo-200">
                           Note:{" "}
                         </span>
                         {item.analyst_note}
@@ -350,7 +352,7 @@ export default function ReviewMediaPanel({
                           value={noteDraft}
                           onChange={(e) => setNoteDraft(e.target.value)}
                           placeholder="Add context for this photo…"
-                          className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs focus:border-indigo-500 focus:outline-none"
+                          className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 focus:border-indigo-500 focus:outline-none"
                         />
                         <div className="flex items-center gap-2">
                           <Button
@@ -364,7 +366,7 @@ export default function ReviewMediaPanel({
                             type="button"
                             disabled={isBusy}
                             onClick={() => setEditingKey(null)}
-                            className="text-xs font-medium text-slate-600 hover:text-slate-900"
+                            className="text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
                           >
                             Cancel
                           </button>
@@ -374,14 +376,14 @@ export default function ReviewMediaPanel({
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/70 px-3.5 py-2.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/70 px-3.5 py-2.5 text-xs dark:border-slate-700 dark:bg-slate-900/60">
                   <div className="flex items-center gap-2">
                     {!item.is_pinned ? (
                       <button
                         type="button"
                         disabled={isBusy}
                         onClick={() => void handlePin(item)}
-                        className="font-medium text-indigo-700 hover:underline disabled:opacity-50"
+                        className="font-medium text-indigo-700 hover:underline disabled:opacity-50 dark:text-indigo-300 dark:hover:text-indigo-200"
                       >
                         Pin evidence
                       </button>
@@ -391,7 +393,7 @@ export default function ReviewMediaPanel({
                           type="button"
                           disabled={isBusy}
                           onClick={() => void handleUnpin(item)}
-                          className="font-medium text-rose-700 hover:underline disabled:opacity-50"
+                          className="font-medium text-rose-700 hover:underline disabled:opacity-50 dark:text-rose-300"
                         >
                           Unpin
                         </button>
@@ -403,7 +405,7 @@ export default function ReviewMediaPanel({
                               setEditingKey(key);
                               setNoteDraft(item.analyst_note ?? "");
                             }}
-                            className="font-medium text-slate-700 hover:underline disabled:opacity-50"
+                            className="font-medium text-slate-700 hover:underline disabled:opacity-50 dark:text-slate-300"
                           >
                             {item.analyst_note ? "Edit note" : "Add note"}
                           </button>
@@ -417,7 +419,7 @@ export default function ReviewMediaPanel({
                       href={safeSource}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="font-medium text-slate-700 hover:text-indigo-700 hover:underline"
+                      className="font-medium text-slate-700 hover:text-indigo-700 hover:underline dark:text-slate-300 dark:hover:text-indigo-200"
                     >
                       View on Google Maps
                     </a>

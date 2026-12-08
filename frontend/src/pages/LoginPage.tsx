@@ -56,7 +56,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="mx-auto max-w-sm rounded-lg border border-slate-200 bg-white p-6">
+    <div className="mx-auto max-w-sm rounded-lg border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-900">
       <h1 className="text-2xl font-semibold">{COPY[mode].title}</h1>
       <form onSubmit={submit} className="mt-6 space-y-4">
         <TextField

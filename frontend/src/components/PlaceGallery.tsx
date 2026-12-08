@@ -63,7 +63,7 @@ export default function PlaceGallery({
     return (
       <div
         aria-hidden="true"
-        className="h-40 animate-pulse rounded-lg border border-slate-200 bg-slate-100"
+        className="h-40 animate-pulse rounded-lg border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800"
       />
     );
   }
@@ -72,7 +72,7 @@ export default function PlaceGallery({
     return (
       <section
         aria-label={`Photos of ${targetName}`}
-        className="flex items-center gap-5 rounded-lg border border-slate-200 bg-white p-6"
+        className="flex items-center gap-5 rounded-lg border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-900"
       >
         <span
           aria-hidden="true"
@@ -82,7 +82,7 @@ export default function PlaceGallery({
         </span>
         <div>
           <h2 className="text-lg font-semibold">No customer photos yet</h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
             Photos that reviewers post on Google Maps appear here after you
             collect reviews.
           </p>
@@ -97,13 +97,13 @@ export default function PlaceGallery({
   return (
     <section
       aria-labelledby="place-gallery-heading"
-      className="space-y-3 rounded-lg border border-slate-200 bg-white p-6"
+      className="space-y-3 rounded-lg border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-900"
     >
       <div className="flex items-baseline justify-between gap-2">
         <h2 id="place-gallery-heading" className="text-lg font-semibold">
           Photos from customers
         </h2>
-        <span className="text-sm text-slate-600">
+        <span className="text-sm text-slate-600 dark:text-slate-400">
           {photos.length} {photos.length === 1 ? "photo" : "photos"} from
           reviews of {targetName}
         </span>
@@ -124,7 +124,7 @@ export default function PlaceGallery({
                     ? `Open photo ${index + 1} of ${photos.length}, plus ${hidden} more`
                     : `Open photo ${index + 1} of ${photos.length}: ${photo.caption}`
                 }
-                className="group relative h-full w-full overflow-hidden rounded-md bg-slate-100 focus-visible:outline-2 focus-visible:outline-indigo-600"
+                className="group relative h-full w-full overflow-hidden rounded-md bg-slate-100 dark:bg-slate-800 focus-visible:outline-2 focus-visible:outline-indigo-600"
               >
                 <img
                   src={photo.url}

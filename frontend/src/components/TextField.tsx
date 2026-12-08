@@ -26,20 +26,27 @@ export default function TextField({
       </label>
       <input
         id={id}
-        className={`mt-1 w-full rounded-md border bg-white px-3 py-2 ${
-          error ? "border-red-500" : "border-slate-300"
+        className={`mt-1 w-full rounded-md border bg-white px-3 py-2 text-slate-900 placeholder:text-slate-400 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400 ${
+          error ? "border-red-500" : "border-slate-300 dark:border-slate-600"
         }`}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
         {...props}
       />
       {error && (
-        <p id={errorId} role="alert" className="mt-1 text-sm text-red-700">
+        <p
+          id={errorId}
+          role="alert"
+          className="mt-1 text-sm text-red-700 dark:text-red-400"
+        >
           {error}
         </p>
       )}
       {hint && (
-        <p id={hintId} className="mt-1 text-sm text-slate-600">
+        <p
+          id={hintId}
+          className="mt-1 text-sm text-slate-600 dark:text-slate-400"
+        >
           {hint}
         </p>
       )}

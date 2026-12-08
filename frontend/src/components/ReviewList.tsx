@@ -310,15 +310,15 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
     `rounded-full border px-2.5 py-1 text-xs font-medium transition ${
       active
         ? "border-indigo-600 bg-indigo-600 text-white"
-        : "border-slate-300 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50"
+        : "border-slate-300 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-indigo-500 dark:hover:bg-slate-700"
     }`;
 
   return (
     <section
       aria-labelledby="saved-reviews"
-      className="flex flex-col rounded-lg border border-slate-200 bg-white"
+      className="flex flex-col rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"
     >
-      <div className="space-y-3 border-b border-slate-200 p-6 pb-4">
+      <div className="space-y-3 border-b border-slate-200 p-6 pb-4 dark:border-slate-700">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="saved-reviews" className="text-lg font-semibold">
             Saved reviews{reviews ? ` (${reviews.length})` : ""}
@@ -344,10 +344,10 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
         {!error && reviews !== null && (
           <section
             aria-label="Review Preview"
-            className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4"
+            className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-slate-800">
+              <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
                 Review Preview
               </h3>
               <span className="text-xs text-slate-600">
@@ -355,7 +355,7 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
               </span>
             </div>
             {visible.length === 0 ? (
-              <p className="text-sm text-slate-600">
+              <p className="text-sm text-slate-600 dark:text-slate-400">
                 No matching reviews to preview.
               </p>
             ) : (
@@ -363,12 +363,12 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
                 {visible.slice(0, 3).map((review) => (
                   <li
                     key={review.id}
-                    className="rounded-md border border-slate-200 bg-white p-3"
+                    className="rounded-md border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900"
                   >
-                    <p className="text-xs font-medium text-slate-700">
+                    <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
                       Preview #{review.id} · {review.rating} out of 5 stars
                     </p>
-                    <p className="mt-1 line-clamp-2 text-sm text-slate-600">
+                    <p className="mt-1 line-clamp-2 text-sm text-slate-600 dark:text-slate-400">
                       Excerpt: {review.text}
                     </p>
                   </li>
@@ -376,7 +376,7 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
               </ul>
             )}
             {visible.length > 3 && (
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Showing the first 3 matching reviews here. Browse all matching
                 reviews below.
               </p>
@@ -416,8 +416,8 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
 
         {total > 0 && (
           <>
-            <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
-              <h3 className="text-sm font-semibold text-slate-800">
+            <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800">
+              <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
                 Advanced review filters
               </h3>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -439,7 +439,8 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
                           : null,
                       }))
                     }
-                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+
+                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
                   >
                     <option value="">Any rating</option>
                     {[1, 2, 3, 4, 5].map((rating) => (
@@ -467,7 +468,8 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
                           : null,
                       }))
                     }
-                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+
+                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
                   >
                     <option value="">Any rating</option>
                     {[1, 2, 3, 4, 5].map((rating) => (
@@ -494,7 +496,8 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
                         startDate: event.target.value,
                       }))
                     }
-                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+
+                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
                   />
                 </div>
                 <div>
@@ -514,7 +517,8 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
                         endDate: event.target.value,
                       }))
                     }
-                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+
+                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
                   />
                 </div>
               </div>
@@ -534,19 +538,19 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
                 <button
                   type="button"
                   onClick={cancelFilters}
-                  className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-100"
+                  className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-100"
+                  className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
                 >
                   Clear all filters
                 </button>
               </div>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Date ranges are inclusive. Reviews without a recognized calendar
                 date are excluded when date filtering is active.
               </p>
@@ -563,7 +567,7 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder="Try a word like crust, wait or price"
-                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
@@ -574,7 +578,7 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
                   id={sortId}
                   value={sort}
                   onChange={(event) => setSort(event.target.value as SortKey)}
-                  className="mt-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+                  className="mt-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
                 >
                   {Object.entries(SORTS).map(([key, label]) => (
                     <option key={key} value={key}>
@@ -613,7 +617,10 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
               ))}
             </div>
 
-            <p aria-live="polite" className="text-xs text-slate-500">
+            <p
+              aria-live="polite"
+              className="text-xs text-slate-500 dark:text-slate-400"
+            >
               Showing {visible.length} of {total}{" "}
               {total === 1 ? "review" : "reviews"}
             </p>
@@ -631,17 +638,19 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
           </div>
         )}
         {!error && reviews === null && (
-          <p className="py-4 text-sm text-slate-600">Loading saved reviews…</p>
+          <p className="py-4 text-sm text-slate-600 dark:text-slate-400">
+            Loading saved reviews…
+          </p>
         )}
         {reviews?.length === 0 && (
-          <p className="py-4 text-sm text-slate-600">
+          <p className="py-4 text-sm text-slate-600 dark:text-slate-400">
             No reviews saved yet. Use Collect reviews to get them from the
             source.
           </p>
         )}
         {total > 0 && visible.length === 0 && filtering && (
           <div className="space-y-2 py-8 text-center">
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-slate-600 dark:text-slate-400">
               No reviews match
               {query.trim() ? ` "${query.trim()}"` : ""}
               {stars !== null ? ` with ${stars} stars` : ""}.
@@ -677,7 +686,7 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
                 />
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                    <span className="font-medium text-slate-800">
+                    <span className="font-medium text-slate-800 dark:text-slate-100">
                       <Highlight
                         text={review.reviewer_name ?? "Anonymous"}
                         query={query}
@@ -690,7 +699,7 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
                       </span>
                     )}
                   </div>
-                  <p className="whitespace-pre-line text-slate-700">
+                  <p className="whitespace-pre-line text-slate-700 dark:text-slate-200">
                     <Highlight text={review.text} query={query} />
                   </p>
                   <ReviewPhotos

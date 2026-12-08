@@ -77,7 +77,7 @@ export default function ChatDock({
         data-testid="chat-dock"
         data-open={open}
         style={{ "--chat-width": `${width}px` } as React.CSSProperties}
-        className={`fixed inset-y-0 right-0 z-40 w-full max-w-md bg-white shadow-2xl ease-out sm:w-[28rem] lg:sticky lg:top-6 lg:z-0 lg:h-[calc(100vh-7.5rem)] lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:rounded-lg lg:shadow-none ${
+        className={`fixed inset-y-0 right-0 z-40 w-full max-w-md bg-white dark:bg-slate-900 shadow-2xl ease-out sm:w-[28rem] lg:sticky lg:top-6 lg:z-0 lg:h-[calc(100vh-7.5rem)] lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:rounded-lg lg:shadow-none ${
           dragging ? "" : "transition-all duration-300"
         } ${
           open
@@ -110,7 +110,7 @@ export default function ChatDock({
             }`}
           />
         </div>
-        <div className="h-full overflow-hidden lg:rounded-lg lg:border lg:border-slate-200">
+        <div className="h-full overflow-hidden lg:rounded-lg lg:border lg:border-slate-200 dark:lg:border-slate-700">
           {children}
         </div>
       </aside>

@@ -96,7 +96,7 @@ export default function ReviewSummaryCard({
   return (
     <section
       aria-labelledby="review-summary-heading"
-      className="space-y-4 rounded-lg border border-slate-200 bg-white p-6"
+      className="space-y-4 rounded-lg border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-900"
     >
       <h2 id="review-summary-heading" className="text-lg font-semibold">
         Review summary for {targetName}
@@ -105,31 +105,33 @@ export default function ReviewSummaryCard({
       {error && <ErrorMessage message={error} />}
 
       {!error && !summary && (
-        <p className="text-sm text-slate-600">Loading review summary…</p>
+        <p className="text-sm text-slate-600 dark:text-slate-400">
+          Loading review summary…
+        </p>
       )}
 
       {summary && (
         <>
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="rounded-md border border-slate-200 bg-slate-50 p-4">
-              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+            <div className="rounded-md border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800">
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 Ingested reviews
               </p>
               <p
                 data-testid="summary-review-count"
-                className="mt-1 text-2xl font-semibold text-slate-900"
+                className="mt-1 text-2xl font-semibold text-slate-900 dark:text-slate-100"
               >
                 {summary.review_count}
               </p>
             </div>
 
-            <div className="rounded-md border border-slate-200 bg-slate-50 p-4">
-              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+            <div className="rounded-md border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800">
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 Average rating
               </p>
               <p
                 data-testid="summary-average-rating"
-                className="mt-1 text-2xl font-semibold text-slate-900"
+                className="mt-1 text-2xl font-semibold text-slate-900 dark:text-slate-100"
               >
                 {summary.average_rating !== null
                   ? `${summary.average_rating.toFixed(1)} / 5`
@@ -139,18 +141,18 @@ export default function ReviewSummaryCard({
           </div>
 
           <div>
-            <h3 className="text-sm font-medium text-slate-700">
+            <h3 className="text-sm font-medium text-slate-700 dark:text-slate-200">
               Rating distribution
             </h3>
 
-            <ul className="mt-2 space-y-1 text-sm text-slate-700">
+            <ul className="mt-2 space-y-1 text-sm text-slate-700 dark:text-slate-300">
               {STAR_LEVELS.map((star) => {
                 const count = summary.rating_distribution[String(star)] ?? 0;
 
                 return (
                   <li
                     key={star}
-                    className="flex items-center justify-between border-b border-slate-100 py-1 last:border-b-0"
+                    className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 py-1 last:border-b-0"
                   >
                     <span>{star} ★</span>
                     <span className="font-medium">{count}</span>

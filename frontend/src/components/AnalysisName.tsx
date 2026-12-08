@@ -75,7 +75,7 @@ export default function AnalysisName({ api, target, onRenamed }: Props) {
         <button
           type="button"
           onClick={start}
-          className="rounded-md px-2 py-1 text-sm font-medium text-indigo-700 hover:bg-indigo-50"
+          className="rounded-md px-2 py-1 text-sm font-medium text-indigo-700 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-slate-800"
         >
           Rename
         </button>

@@ -51,7 +51,7 @@ export default function CreateTargetPage() {
       <form
         onSubmit={submit}
         noValidate
-        className="max-w-xl space-y-5 rounded-lg border border-slate-200 bg-white p-6"
+        className="max-w-xl space-y-5 rounded-lg border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-900"
       >
         <TextField
           label="Business or product name"
@@ -79,7 +79,10 @@ export default function CreateTargetPage() {
           <Button type="submit" disabled={busy}>
             {busy ? "Creating…" : "Create target"}
           </Button>
-          <Link to="/targets" className="text-sm font-medium text-indigo-700">
+          <Link
+            to="/targets"
+            className="text-sm font-medium text-indigo-700 dark:text-indigo-300 dark:hover:text-indigo-200"
+          >
             Cancel
           </Link>
         </div>
