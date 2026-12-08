@@ -43,6 +43,9 @@ class AnalysisTarget(Base):
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     platform: Mapped[str] = mapped_column(String(50), nullable=False)
     source_url: Mapped[str] = mapped_column(String(2048), nullable=False)
+    website_url: Mapped[str | None] = mapped_column(String(2048))
+    website_content: Mapped[str | None] = mapped_column(Text)
+    website_status: Mapped[str] = mapped_column(String(20), default="not_found", nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.now(), nullable=False
     )
