@@ -390,7 +390,8 @@ def export_target_reviews(
             media_type="text/csv; charset=utf-8",
             headers={
                 "Content-Disposition": (
-                    f'attachment; filename="{filename_slug(target.name, target.id)}-reviews.csv"'
+                    f'attachment; filename="{filename_slug(target.name, target.id)}'
+                    f'-reviews.csv"'
                 ),
                 "Cache-Control": "no-store",
             },

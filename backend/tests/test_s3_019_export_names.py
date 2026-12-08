@@ -1,7 +1,8 @@
 """S3-019: CSV export filenames use the owned analysis name."""
-pytest_plugins = ("test_ingestion_api",)
 
 from test_ingestion_api import bearer, make_target
+
+pytest_plugins = ("test_ingestion_api",)
 
 
 def test_csv_export_uses_slugified_analysis_name(client):
