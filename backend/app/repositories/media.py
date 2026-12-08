@@ -26,6 +26,7 @@ class MediaGalleryItem:
     reviewer_name: str | None
     rating: float
     review_date: str | None
+    review_text: str
     source_url: str
     is_pinned: bool
     pin_id: int | None
@@ -79,6 +80,7 @@ def list_media_for_target(
                     reviewer_name=review.reviewer_name,
                     rating=review.rating,
                     review_date=review.review_date,
+                    review_text=review.text,
                     source_url=safe_source_url,
                     is_pinned=pin is not None,
                     pin_id=pin.id if pin is not None else None,

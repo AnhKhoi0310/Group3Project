@@ -6,6 +6,7 @@ export interface MediaGalleryItem {
   reviewer_name: string | null;
   rating: number;
   review_date: string | null;
+  review_text: string;
   source_url: string;
   is_pinned: boolean;
   pin_id: number | null;

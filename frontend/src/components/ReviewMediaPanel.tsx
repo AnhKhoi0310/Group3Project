@@ -328,6 +328,12 @@ export default function ReviewMediaPanel({
                       </p>
                     )}
 
+                    {item.review_text && (
+                      <p className="line-clamp-2 text-xs text-slate-600">
+                        {item.review_text}
+                      </p>
+                    )}
+
                     {item.is_pinned && !isEditing && item.analyst_note && (
                       <p className="rounded-md bg-indigo-50/70 p-2 text-xs text-slate-700 dark:bg-indigo-950/50 dark:text-slate-200">
                         <span className="font-semibold text-indigo-950 dark:text-indigo-200">
