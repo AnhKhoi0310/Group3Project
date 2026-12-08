@@ -358,6 +358,7 @@ def _safe_csv_text(value: str | None) -> str:
 
     return value
 
+
 @router.get("/{target_id}/reviews/export")
 def export_target_reviews(
     target_id: int,
@@ -376,28 +377,32 @@ def export_target_reviews(
         output = io.StringIO(newline="")
         writer = csv.writer(output)
 
-        writer.writerow([
-            "review_id",
-            "source_review_id",
-            "source_platform",
-            "reviewer_name",
-            "rating",
-            "text",
-            "review_date",
-            "created_at",
-        ])
+        writer.writerow(
+            [
+                "review_id",
+                "source_review_id",
+                "source_platform",
+                "reviewer_name",
+                "rating",
+                "text",
+                "review_date",
+                "created_at",
+            ]
+        )
 
         for review in reviews:
-            writer.writerow([
-                review.id,
-                _safe_csv_text(review.source_review_id),
-                _safe_csv_text(review.source_platform),
-                _safe_csv_text(review.reviewer_name),
-                review.rating,
-                _safe_csv_text(review.text),
-                _safe_csv_text(review.review_date),
-                review.created_at.isoformat() if review.created_at else "",
-            ])
+            writer.writerow(
+                [
+                    review.id,
+                    _safe_csv_text(review.source_review_id),
+                    _safe_csv_text(review.source_platform),
+                    _safe_csv_text(review.reviewer_name),
+                    review.rating,
+                    _safe_csv_text(review.text),
+                    _safe_csv_text(review.review_date),
+                    review.created_at.isoformat() if review.created_at else "",
+                ]
+            )
 
         return Response(
             content=output.getvalue(),
@@ -419,6 +424,7 @@ def export_target_reviews(
             "unexpected",
             "Something went wrong on our side. Please try again.",
         ) from None
+
 
 class ReviewSummaryRead(BaseModel):
     target_id: int
