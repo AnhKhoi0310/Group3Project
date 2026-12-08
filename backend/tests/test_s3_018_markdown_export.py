@@ -89,9 +89,7 @@ def seed_analysis_context(db, target_id: int) -> Review:
     return review
 
 
-def test_owner_downloads_markdown_with_analysis_ingestion_qa_and_evidence(
-    client, db
-):
+def test_owner_downloads_markdown_with_analysis_ingestion_qa_and_evidence(client, db):
     target = make_target(client, "token-a")
     review = seed_analysis_context(db, target["id"])
 
@@ -104,9 +102,10 @@ def test_owner_downloads_markdown_with_analysis_ingestion_qa_and_evidence(
     assert response.headers["content-type"].startswith("text/markdown")
     assert response.headers["cache-control"] == "no-store"
     assert response.headers["x-content-type-options"] == "nosniff"
-    assert 'filename="blue-bottle-mint-plaza-analysis.md"' in response.headers[
-        "content-disposition"
-    ]
+    assert (
+        'filename="blue-bottle-mint-plaza-analysis.md"'
+        in response.headers["content-disposition"]
+    )
 
     markdown = response.text
     assert "# Blue Bottle Mint Plaza" in markdown
@@ -123,9 +122,7 @@ def test_owner_downloads_markdown_with_analysis_ingestion_qa_and_evidence(
     assert "Exported from ReviewLens" in markdown
 
 
-def test_markdown_export_is_denied_to_another_user_without_leaking_data(
-    client, db
-):
+def test_markdown_export_is_denied_to_another_user_without_leaking_data(client, db):
     target = make_target(client, "token-a", "Private User A Analysis")
     seed_analysis_context(db, target["id"])
 
