@@ -327,30 +327,50 @@ describe("QuestionPanel interactions", () => {
     expect(screen.getByRole("button", { name: "Copied" })).toBeVisible();
   });
 
-  // S2-011: three cited reviews show first, the rest on request
-  it("shows three cited reviews first and the rest on request", async () => {
+  // S3-014: Users can inspect all cited reviews with complete text.
+  it("shows three cited reviews first and full text when expanded", async () => {
     const api = createFakeApi();
+    const longText = "A".repeat(250);
+    const shortenedText = `${"A".repeat(220)}…`;
     const evidence = [1, 2, 3, 4, 5].map((id) => ({
       ...answer().evidence[0],
       id,
-      text: `Cited review ${id}`,
+      text: id === 1 ? longText : `Cited review ${id}`,
       image_urls: [],
     }));
+
     mockPostSequence(api, [async () => answer({ evidence })]);
     renderPanel({}, api);
+
     fireEvent.click(
       screen.getByRole("button", { name: SUGGESTED_QUESTIONS[0] }),
     );
+
     await screen.findByText("Cited review 3");
 
+    // Clearly identify these as citations, not all saved reviews.
+    expect(screen.getByText("Reviews cited in this answer")).toBeVisible();
+
+    // Initially only three reviews appear, with shortened text.
+    expect(screen.getByText(shortenedText)).toBeVisible();
+    expect(screen.queryByText(longText)).not.toBeInTheDocument();
     expect(screen.queryByText("Cited review 4")).not.toBeInTheDocument();
+
+    // Expanding reveals all citations and their complete text.
     fireEvent.click(
       screen.getByRole("button", { name: "Show all 5 cited reviews" }),
     );
-    expect(screen.getByText("Cited review 5")).toBeVisible();
 
+    expect(screen.getByText("Cited review 5")).toBeVisible();
+    expect(screen.getByText(longText)).toBeVisible();
+    expect(screen.queryByText(shortenedText)).not.toBeInTheDocument();
+
+    // Collapsing restores the three shortened previews.
     fireEvent.click(screen.getByRole("button", { name: "Show fewer reviews" }));
+
     expect(screen.queryByText("Cited review 5")).not.toBeInTheDocument();
+    expect(screen.getByText(shortenedText)).toBeVisible();
+    expect(screen.queryByText(longText)).not.toBeInTheDocument();
   });
 
   // Photos: a cited review's photo opens full size
