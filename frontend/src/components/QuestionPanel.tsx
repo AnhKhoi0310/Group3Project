@@ -66,23 +66,27 @@ type Tone = "answered" | "insufficient" | "declined" | "failed";
 
 const TONES: Record<Tone, { card: string; badge: string; icon: string }> = {
   answered: {
-    card: "border-indigo-200 bg-white",
-    badge: "border-indigo-300 bg-indigo-50 text-indigo-800",
+    card: "border-indigo-200 bg-white dark:border-indigo-800 dark:bg-slate-800",
+    badge:
+      "border-indigo-300 bg-indigo-50 text-indigo-800 dark:border-indigo-700 dark:bg-indigo-950 dark:text-indigo-200",
     icon: "✓",
   },
   insufficient: {
-    card: "border-amber-200 bg-amber-50/70",
-    badge: "border-amber-300 bg-white text-amber-800",
+    card: "border-amber-200 bg-amber-50/70 dark:border-amber-800 dark:bg-amber-950/30",
+    badge:
+      "border-amber-300 bg-white text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200",
     icon: "?",
   },
   declined: {
-    card: "border-slate-200 bg-slate-50",
-    badge: "border-slate-300 bg-white text-slate-700",
-    icon: "⦸",
+    card: "border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800",
+    badge:
+      "border-slate-300 bg-white text-slate-700 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200",
+    icon: "›",
   },
   failed: {
-    card: "border-rose-200 bg-rose-50/70",
-    badge: "border-rose-300 bg-white text-rose-800",
+    card: "border-rose-200 bg-rose-50/70 dark:border-rose-800 dark:bg-rose-950/30",
+    badge:
+      "border-rose-300 bg-white text-rose-800 dark:border-rose-700 dark:bg-rose-950 dark:text-rose-200",
     icon: "!",
   },
 };
@@ -156,14 +160,14 @@ function Evidence({
 
   return (
     <div>
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-300">
         Reviews cited in this answer
       </h3>
       <ul className="mt-2 space-y-2">
         {shown.map((review) => (
           <li
             key={review.id}
-            className="flex gap-2.5 rounded-md border border-slate-200 bg-white p-2.5 text-sm"
+            className="flex gap-2.5 rounded-md border border-slate-200 bg-white p-2.5 text-sm dark:border-slate-700 dark:bg-slate-800"
           >
             <Avatar
               name={review.reviewer_name}
@@ -177,7 +181,7 @@ function Evidence({
                 </span>
                 <Stars rating={review.rating} className="text-xs" />
               </div>
-              <p className="mt-1 whitespace-pre-wrap break-words text-slate-700">
+              <p className="mt-1 whitespace-pre-wrap break-words text-slate-700 dark:text-slate-200">
                 {showAll ? review.text : preview(review.text)}
               </p>
               <ReviewPhotos review={review} onOpen={onOpenPhotos} />
@@ -185,7 +189,7 @@ function Evidence({
                 <button
                   type="button"
                   onClick={() => onShowReview(review.id)}
-                  className="mt-1 text-xs font-medium text-indigo-700 hover:underline"
+                  className="mt-1 text-xs font-medium text-indigo-700 hover:underline dark:text-indigo-300 dark:hover:text-indigo-200"
                 >
                   Show in reviews
                 </button>
@@ -198,7 +202,7 @@ function Evidence({
         <button
           type="button"
           onClick={() => setShowAll((value) => !value)}
-          className="mt-2 text-sm font-medium text-indigo-700 hover:underline"
+          className="mt-2 text-sm font-medium text-indigo-700 hover:underline dark:text-indigo-300 dark:hover:text-indigo-200"
         >
           {showAll
             ? "Show fewer reviews"
@@ -398,9 +402,9 @@ export default function QuestionPanel({
   return (
     <section
       aria-labelledby={`${inputId}-heading`}
-      className="flex h-full flex-col bg-white"
+      className="flex h-full flex-col bg-white dark:bg-slate-900"
     >
-      <header className="space-y-3 border-b border-slate-200 bg-gradient-to-b from-indigo-50 to-white p-4">
+      <header className="space-y-3 border-b border-slate-200 bg-gradient-to-b from-indigo-50 to-white p-4 dark:from-slate-800 dark:to-slate-900">
         <div className="flex items-start gap-3">
           <BotMark />
           <div className="min-w-0 flex-1">
@@ -410,7 +414,7 @@ export default function QuestionPanel({
             >
               Ask about {targetName}
             </h2>
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-slate-600 dark:text-slate-300">
               Answers only from the saved reviews for {targetName}.
             </p>
           </div>
@@ -419,7 +423,7 @@ export default function QuestionPanel({
               type="button"
               disabled={asking || clearingHistory}
               onClick={() => void clearHistory()}
-              className="rounded-md px-2 py-1 text-xs text-slate-600 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50"
+              className="rounded-md px-2 py-1 text-xs text-slate-600 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white"
             >
               {clearingHistory ? "Clearing history…" : "Clear Q&A history"}
             </button>
@@ -429,7 +433,7 @@ export default function QuestionPanel({
               type="button"
               onClick={onClose}
               aria-label="Hide chat"
-              className="rounded-md px-2 py-1 text-lg leading-none text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+              className="rounded-md px-2 py-1 text-lg leading-none text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white"
             >
               ×
             </button>
@@ -440,7 +444,7 @@ export default function QuestionPanel({
             aria-label="What ReviewLens can answer"
             className="flex flex-wrap gap-1.5 text-xs"
           >
-            <li className="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-800 ring-1 ring-emerald-200">
+            <li className="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-800 ring-1 ring-emerald-200 dark:bg-emerald-950 dark:text-emerald-200 dark:ring-emerald-800">
               ✓ Answers from {countLabel} of {targetName}
             </li>
             {[
@@ -450,7 +454,7 @@ export default function QuestionPanel({
             ].map((item) => (
               <li
                 key={item}
-                className="rounded-full bg-white px-2 py-0.5 text-slate-600 ring-1 ring-slate-200"
+                className="rounded-full bg-white px-2 py-0.5 text-slate-600 ring-1 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700"
               >
                 <span aria-hidden="true">✕ </span>
                 <span className="sr-only">Can't answer: </span>
@@ -463,7 +467,7 @@ export default function QuestionPanel({
 
       <div
         data-testid="chat-messages"
-        className="flex-1 space-y-4 overflow-y-auto overscroll-contain bg-slate-50/60 p-4"
+        className="flex-1 space-y-4 overflow-y-auto overscroll-contain bg-slate-50/60 p-4 dark:bg-slate-950/60"
       >
         {noReviews && !collecting && (
           <div
@@ -533,7 +537,7 @@ export default function QuestionPanel({
         {ready && !loadingHistory && entries.length === 0 && (
           <div className="flex gap-2">
             <BotMark />
-            <div className="rounded-2xl rounded-tl-sm border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm">
+            <div className="rounded-2xl rounded-tl-sm border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
               I've read the {countLabel} of {targetName}. Ask me what customers
               praise, complain about, or say about anything specific. I'll show
               you the reviews behind each answer.
@@ -559,9 +563,9 @@ export default function QuestionPanel({
                     {entry.pending && (
                       <div
                         role="status"
-                        className="space-y-2 rounded-2xl rounded-tl-sm border border-slate-200 bg-white p-3"
+                        className="space-y-2 rounded-2xl rounded-tl-sm border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-800"
                       >
-                        <p className="text-sm text-slate-600">
+                        <p className="text-sm text-slate-600 dark:text-slate-300">
                           Reading the reviews for {targetName}…
                         </p>
                         <div aria-hidden="true" className="flex gap-1">
@@ -611,7 +615,7 @@ export default function QuestionPanel({
                                 <button
                                   type="button"
                                   onClick={() => copy(entry)}
-                                  className="text-xs font-medium text-slate-600 hover:text-slate-900"
+                                  className="text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
                                 >
                                   {copied === entry.id
                                     ? "Copied"
@@ -619,7 +623,7 @@ export default function QuestionPanel({
                                 </button>
                               )}
                             </div>
-                            <p className="whitespace-pre-line text-sm text-slate-800">
+                            <p className="whitespace-pre-line text-sm text-slate-800 dark:text-slate-100">
                               {entry.result.answer}
                             </p>
                             {entry.result.reviews_used > 0 && (
@@ -649,7 +653,7 @@ export default function QuestionPanel({
       <form
         onSubmit={submit}
         noValidate
-        className="border-t border-slate-200 bg-white p-3"
+        className="border-t border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900"
       >
         <fieldset disabled={!ready} className="space-y-2 disabled:opacity-60">
           <div
@@ -663,7 +667,7 @@ export default function QuestionPanel({
                 type="button"
                 disabled={asking}
                 onClick={() => ask(suggestion)}
-                className="shrink-0 snap-start whitespace-nowrap rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs text-indigo-800 transition hover:-translate-y-0.5 hover:bg-indigo-100 disabled:opacity-50 disabled:hover:translate-y-0"
+                className="shrink-0 snap-start whitespace-nowrap rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs text-indigo-800 transition hover:-translate-y-0.5 hover:bg-indigo-100 disabled:opacity-50 disabled:hover:translate-y-0 dark:border-indigo-700 dark:bg-indigo-950 dark:text-indigo-200 dark:hover:bg-indigo-900"
               >
                 {suggestion}
               </button>
@@ -674,7 +678,7 @@ export default function QuestionPanel({
               Your question
             </label>
             <div
-              className={`flex items-end gap-2 rounded-xl border bg-white p-2 focus-within:ring-2 focus-within:ring-indigo-200 ${
+              className={`flex items-end gap-2 rounded-xl border bg-white p-2 dark:bg-slate-800 focus-within:ring-2 focus-within:ring-indigo-200 ${
                 fieldError ? "border-red-500" : "border-slate-300"
               }`}
             >

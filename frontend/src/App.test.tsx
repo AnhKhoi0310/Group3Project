@@ -113,3 +113,28 @@ describe("logout", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("dark mode", () => {
+  it("toggles the theme and remembers the selection", () => {
+    localStorage.removeItem("reviewlens-theme");
+    document.documentElement.classList.remove("dark");
+
+    renderApp(null);
+
+    const darkButton = screen.getByRole("button", {
+      name: "Switch to dark mode",
+    });
+
+    fireEvent.click(darkButton);
+
+    expect(document.documentElement).toHaveClass("dark");
+    expect(localStorage.getItem("reviewlens-theme")).toBe("dark");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Switch to light mode" }),
+    );
+
+    expect(document.documentElement).not.toHaveClass("dark");
+    expect(localStorage.getItem("reviewlens-theme")).toBe("light");
+  });
+});

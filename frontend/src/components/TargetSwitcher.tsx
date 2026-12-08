@@ -74,16 +74,16 @@ export default function TargetSwitcher({
   return (
     <section
       aria-label="Active analysis target"
-      className="rounded-lg border border-slate-200 bg-white p-4"
+      className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800"
     >
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+          <p className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
             Active AnalysisTarget
           </p>
           <p
             data-testid="active-target-name"
-            className="font-semibold text-slate-900"
+            className="font-semibold text-slate-900 dark:text-slate-100"
           >
             {activeTargetName}
           </p>
@@ -92,7 +92,7 @@ export default function TargetSwitcher({
         <div className="flex flex-col gap-1">
           <label
             htmlFor="active-target-select"
-            className="text-sm font-medium text-slate-700"
+            className="text-sm font-medium text-slate-700 dark:text-slate-200"
           >
             Switch target
           </label>
@@ -103,7 +103,7 @@ export default function TargetSwitcher({
             value={String(activeTargetId)}
             onChange={(event) => handleChange(event.target.value)}
             disabled={loading || targets.length === 0}
-            className="min-w-56 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:cursor-not-allowed disabled:bg-slate-100"
+            className="min-w-56 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 disabled:cursor-not-allowed disabled:bg-slate-100"
           >
             {!activeTargetIsListed && (
               <option value={String(activeTargetId)}>{activeTargetName}</option>

@@ -43,7 +43,7 @@ export default function TargetsPage() {
       {deletedName && (
         <p
           role="status"
-          className="rounded-lg border border-slate-200 bg-white p-4 text-slate-700"
+          className="rounded-lg border border-slate-200 bg-white p-4 text-slate-700 dark:border-slate-700 dark:bg-slate-900"
         >
           Deleted {deletedName} and its saved reviews.
         </p>
@@ -51,7 +51,7 @@ export default function TargetsPage() {
       {error && <ErrorMessage message={error} />}
       {!error && targets === null && <LoadingIndicator />}
       {targets !== null && targets.length === 0 && (
-        <div className="rounded-lg border border-slate-200 bg-white p-6">
+        <div className="rounded-lg border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-900">
           <p className="text-slate-700">
             You don&apos;t have any targets yet. Create one to start collecting
             reviews.
@@ -63,21 +63,21 @@ export default function TargetsPage() {
           {targets.map((target) => (
             <li
               key={target.id}
-              className="rounded-lg border border-slate-200 bg-white p-6"
+              className="rounded-lg border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-900"
             >
               <h2 className="text-lg font-semibold">
                 <Link
                   to={`/targets/${target.id}`}
-                  className="text-indigo-700 hover:underline"
+                  className="text-indigo-700 dark:text-indigo-300 dark:hover:text-indigo-200 hover:underline"
                 >
                   {target.name}
                 </Link>
               </h2>
-              <p className="mt-1 text-sm text-slate-600">
+              <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
                 {PLATFORM_LABELS[target.platform] ?? target.platform}
               </p>
               <p
-                className="mt-1 truncate text-sm text-slate-600"
+                className="mt-1 truncate text-sm text-slate-600 dark:text-slate-400"
                 title={target.source_url}
               >
                 {target.source_url}

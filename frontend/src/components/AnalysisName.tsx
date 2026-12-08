@@ -75,7 +75,7 @@ export default function AnalysisName({ api, target, onRenamed }: Props) {
         <button
           type="button"
           onClick={start}
-          className="rounded-md px-2 py-1 text-sm font-medium text-indigo-700 hover:bg-indigo-50"
+          className="rounded-md px-2 py-1 text-sm font-medium text-indigo-700 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-slate-800"
         >
           Rename
         </button>
@@ -99,8 +99,8 @@ export default function AnalysisName({ api, target, onRenamed }: Props) {
           onKeyDown={onKeyDown}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
-          className={`min-w-0 flex-1 rounded-md border bg-white px-3 py-2 text-lg font-semibold ${
-            error ? "border-red-500" : "border-slate-300"
+          className={`min-w-0 flex-1 rounded-md border bg-white px-3 py-2 text-lg font-semibold text-slate-900 dark:bg-slate-800 dark:text-slate-100 ${
+            error ? "border-red-500" : "border-slate-300 dark:border-slate-600"
           }`}
         />
         <Button type="submit" disabled={saving}>
@@ -120,7 +120,7 @@ export default function AnalysisName({ api, target, onRenamed }: Props) {
           {error}
         </p>
       )}
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-slate-500 dark:text-slate-400">
         Renaming changes only the name. The source and reviews stay the same.
       </p>
     </form>
