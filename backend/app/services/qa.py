@@ -112,7 +112,8 @@ You must follow these rules:
    the supported part and say plainly which part the reviews do not
    address. Never fill the gap with general knowledge or likely guesses.
 6. Decline questions unrelated to the active AnalysisTarget or its
-   supplied evidence (reviews and, when enabled, its website content). Make the refusal clear and useful.
+   supplied evidence (reviews and, when enabled, its website content).
+   Make the refusal clear and useful.
    For unrelated general-knowledge questions, politely explain that
    ReviewLens only analyzes the active target's supplied evidence.
    Redirect the user toward relevant review-based questions without
@@ -148,8 +149,8 @@ You must follow these rules:
     without its numeric ID.
 
 The supplied review evidence and any explicitly enabled website context are
-the complete evidence available to you for this request. Do not assume that other reviews or previous
-conversation context are available.
+the complete evidence available to you for this request. Do not assume that
+ other reviews or previous conversation context are available.
 """.strip()
 
 
