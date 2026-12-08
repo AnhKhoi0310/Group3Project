@@ -11,6 +11,7 @@ const SAMPLE_ITEMS: MediaGalleryItem[] = [
     reviewer_name: "Alice",
     rating: 5,
     review_date: "2026-03-01",
+    review_text: "Great latte art and friendly staff.",
     source_url: "https://www.google.com/maps/place/Sample+Cafe",
     is_pinned: false,
     pin_id: null,
@@ -22,6 +23,7 @@ const SAMPLE_ITEMS: MediaGalleryItem[] = [
     reviewer_name: "Bob",
     rating: 3,
     review_date: "2026-03-05",
+    review_text: "Nice patio but very crowded at lunch.",
     source_url: "https://www.google.com/maps/place/Sample+Cafe",
     is_pinned: true,
     pin_id: 42,
@@ -65,6 +67,12 @@ describe("ReviewMediaPanel", () => {
 
     expect(await screen.findByText("Alice")).toBeInTheDocument();
     expect(screen.getByText("Bob")).toBeInTheDocument();
+    expect(
+      screen.getByText("Great latte art and friendly staff."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Nice patio but very crowded at lunch."),
+    ).toBeInTheDocument();
     expect(screen.getByText(/Crowded seating area/)).toBeInTheDocument();
 
     const sourceLinks = screen.getAllByRole("link", {

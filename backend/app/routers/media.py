@@ -87,6 +87,7 @@ class MediaGalleryItemRead(BaseModel):
     reviewer_name: str | None
     rating: float
     review_date: str | None
+    review_text: str
     source_url: str
     is_pinned: bool
     pin_id: int | None
@@ -121,6 +122,7 @@ def get_target_media(
                 reviewer_name=item.reviewer_name,
                 rating=item.rating,
                 review_date=item.review_date,
+                review_text=item.review_text,
                 source_url=item.source_url,
                 is_pinned=item.is_pinned,
                 pin_id=item.pin_id,
