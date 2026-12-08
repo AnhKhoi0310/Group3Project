@@ -339,7 +339,12 @@ export default function QuestionPanel({
     setQuestion("");
     setEntries((current) => [
       ...current,
-      { id, question: trimmed, useWebsiteContext: websiteAvailable && useWebsiteContext, pending: true },
+      {
+        id,
+        question: trimmed,
+        useWebsiteContext: websiteAvailable && useWebsiteContext,
+        pending: true,
+      },
     ]);
     void run(id, trimmed, websiteAvailable && useWebsiteContext);
   }
