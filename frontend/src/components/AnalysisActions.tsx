@@ -1,12 +1,23 @@
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { ApiError, type ApiClient } from "../api/client";
+import { exportAnalysisMarkdown } from "../api/exports";
 import { copyTarget, deleteTarget, type AnalysisTarget } from "../api/targets";
 import Button from "./Button";
 
 const MAX_NAME_LENGTH = 255;
 const NAME_REQUIRED = "Enter a name for this analysis.";
 const UNEXPECTED = "Something went wrong on our side. Please try again.";
+
+function filenameSlug(name: string, targetId: number): string {
+  const slug = name
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+  return slug || `analysis-${targetId}`;
+}
 
 function Dialog({
   title,
@@ -203,7 +214,7 @@ function DeleteDialog({
   );
 }
 
-/** Save As and Delete for the open analysis (S3-003, S3-005). */
+/** Save As, Markdown export, and Delete for the open analysis. */
 export default function AnalysisActions({
   api,
   target,
@@ -212,20 +223,60 @@ export default function AnalysisActions({
   target: AnalysisTarget;
 }) {
   const [open, setOpen] = useState<"save-as" | "delete" | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
   const close = () => setOpen(null);
 
+  async function downloadMarkdown() {
+    if (exporting) return;
+    setExporting(true);
+    setExportError("");
+    try {
+      const blob = await exportAnalysisMarkdown(api, target.id);
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = objectUrl;
+      anchor.download = `${filenameSlug(target.name, target.id)}-analysis.md`;
+      anchor.style.display = "none";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    } catch (caught) {
+      setExportError(
+        caught instanceof ApiError ? caught.message : UNEXPECTED,
+      );
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
-    <div className="flex flex-wrap gap-2">
-      <Button variant="secondary" onClick={() => setOpen("save-as")}>
-        Save as…
-      </Button>
-      <button
-        type="button"
-        onClick={() => setOpen("delete")}
-        className="rounded-md border border-red-200 bg-white px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
-      >
-        Delete analysis
-      </button>
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        <Button variant="secondary" onClick={() => setOpen("save-as")}>
+          Save as…
+        </Button>
+        <Button
+          variant="secondary"
+          onClick={() => void downloadMarkdown()}
+          disabled={exporting}
+        >
+          {exporting ? "Preparing Markdown…" : "Download Markdown"}
+        </Button>
+        <button
+          type="button"
+          onClick={() => setOpen("delete")}
+          className="rounded-md border border-red-200 bg-white px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
+        >
+          Delete analysis
+        </button>
+      </div>
+      {exportError && (
+        <p role="alert" className="text-sm text-red-700">
+          {exportError}
+        </p>
+      )}
       {open === "save-as" && (
         <SaveAsDialog api={api} target={target} onClose={close} />
       )}
