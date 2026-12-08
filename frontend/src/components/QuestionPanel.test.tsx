@@ -62,6 +62,30 @@ function ask(text: string) {
 }
 
 describe("QuestionPanel", () => {
+  it("includes website context only when the user checks the opt-in box", async () => {
+    const api = createFakeApi();
+    renderPanel(api, { websiteAvailable: true });
+
+    const checkbox = await screen.findByRole("checkbox", {
+      name: "Include business website in this answer",
+    });
+    expect(checkbox).not.toBeChecked();
+
+    fireEvent.click(checkbox);
+    expect(checkbox).toBeChecked();
+
+    ask("What does the business offer?");
+
+    expect(api.request).toHaveBeenCalledWith("/api/targets/1/questions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        question: "What does the business offer?",
+        use_website_context: true,
+      }),
+    });
+  });
+
   // S2-009, S2-017: the chat names the active target
   it("names the active target", () => {
     renderPanel();
