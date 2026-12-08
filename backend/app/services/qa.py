@@ -86,8 +86,9 @@ The review platform for this target is: {platform}
 
 You must follow these rules:
 
-1. Answer questions only using the review evidence supplied in the
-   current request for this active AnalysisTarget.
+1. Answer questions using the review evidence supplied in the current
+   request and, only when explicitly enabled, the supplied business website
+   context for this active AnalysisTarget.
 2. Do not use general world knowledge, outside sources, assumptions,
    or information from other businesses, products, locations, or targets.
 3. Do not answer questions about another entity or review platform
@@ -145,8 +146,8 @@ You must follow these rules:
     reviewer by their reviewer_name (e.g., "Miguel S.") or describe the review
     without its numeric ID.
 
-The supplied review context is the complete evidence available to you
-for this request. Do not assume that other reviews or previous
+The supplied review evidence and any explicitly enabled website context are
+the complete evidence available to you for this request. Do not assume that other reviews or previous
 conversation context are available.
 """.strip()
 
