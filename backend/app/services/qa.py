@@ -241,8 +241,6 @@ def _parse_model_reply(
             if len(evidence) >= MAX_EVIDENCE_REVIEWS:
                 break
 
-    if status == "declined":
-        evidence = []
     return status, _strip_internal_review_ids(answer.strip(), by_id), tuple(evidence)
 
 

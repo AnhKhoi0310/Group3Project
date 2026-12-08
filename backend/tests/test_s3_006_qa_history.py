@@ -422,3 +422,33 @@ def test_delete_question_history_enforces_ownership_and_auth(client, db):
     assert history_resp.status_code == 200
     assert len(history_resp.json()) == 1
     assert history_resp.json()[0]["answer"] == "User A private answer."
+
+
+def test_qa_answer_replaces_raw_review_ids_with_reviewer_names(client, db):
+    """Ensure internal database review IDs are never leaked in user-facing prose."""
+    target = make_target(client, "token-a", name="La Cocina")
+    reviews = seed_reviews(db, target["id"])
+
+    reply = json.dumps(
+        {
+            "disposition": "answered",
+            "answer": (
+                f"Reviewers noted great espresso (#{reviews[0].id}) "
+                "and fast service (#99999)."
+            ),
+            "evidence_review_ids": [reviews[0].id],
+        }
+    )
+    app.dependency_overrides[get_llm_client] = lambda: FakeLLM(reply)
+
+    response = client.post(
+        f"/api/targets/{target['id']}/questions",
+        json={"question": "What do reviewers say?"},
+        headers=bearer("token-a"),
+    )
+
+    assert response.status_code == 200
+    answer_text = response.json()["answer"]
+    assert f"#{reviews[0].id}" not in answer_text
+    assert "#99999" not in answer_text
+    assert f"({reviews[0].reviewer_name})" in answer_text
