@@ -1,5 +1,6 @@
 // Sprint 1: S1-018 workspace. Sprint 2: S2-005 to S2-008 status and summary (tagged below).
 // Search a story ID (for example S2-016) to find its tests. Map: docs/testing.md
+// Sprint 3: S3-009 and S3-012 refresh in the workspace (tagged below).
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { ApiError } from "../api/client";

@@ -1,3 +1,5 @@
+# Sprint 3: S3-009, S3-010, S3-012 refreshing an existing analysis.
+# Search a story ID (for example S3-016) to find its tests. Map: docs/testing.md
 """Tests for S3-009: re-ingesting an existing analysis target."""
 
 import pytest
@@ -73,6 +75,7 @@ def raw_review(
     }
 
 
+# S3-009: a partial refresh adds new reviews and keeps the old ones
 def test_reingest_merges_partial_batch_and_keeps_existing_reviews_current(client, db):
     """S3-009 / S3-BR-014: Re-ingesting merges new reviews
     without dropping absent ones."""
@@ -135,6 +138,7 @@ def test_reingest_merges_partial_batch_and_keeps_existing_reviews_current(client
     assert len(attempts) == 2
 
 
+# S3-012: a failed refresh leaves the last good dataset unchanged
 def test_failed_reingest_preserves_previously_collected_dataset(client, db):
     """S3-009 / S3-BR-014: A failed re-ingestion leaves existing reviews intact."""
     target = make_target(client, "token-a")
@@ -167,6 +171,7 @@ def test_failed_reingest_preserves_previously_collected_dataset(client, db):
     assert reviews_resp.json()[0]["text"] == "Saved before outage"
 
 
+# S3-009: missing reviews are removed only for a confirmed full dataset
 def test_complete_dataset_confirmation_removes_absent_reviews_only_when_confirmed(db):
     """S3-009 / S3-BR-015: Absent reviews are
     removed only when is_complete_dataset=True."""
@@ -223,6 +228,7 @@ def test_complete_dataset_confirmation_removes_absent_reviews_only_when_confirme
     assert {r.source_review_id for r in complete_rows} == {"rev-2"}
 
 
+# S3-009: User B can't refresh User A's analysis
 def test_reingest_denies_cross_user_access(client):
     """S3-009: User B cannot trigger re-ingestion on User A's target."""
     target_a = make_target(client, "token-a", name="User A Cafe")
@@ -238,6 +244,7 @@ def test_reingest_denies_cross_user_access(client):
     assert resp.json()["code"] == "target_not_found"
 
 
+# S3-010: after a refresh, the merged and updated reviews become current
 def test_refresh_promotes_accumulated_dataset(client, db):
     """S3-010: Successful refresh updates the current dataset."""
     target = make_target(client, "token-a")

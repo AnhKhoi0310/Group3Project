@@ -1,5 +1,6 @@
 // Sprint 1: S1-022 saved reviews. Sprint 2 extra: scrolling list (tagged below).
 // Search a story ID (for example S2-016) to find its tests. Map: docs/testing.md
+// Sprint 3: S3-015 browser, S3-016 filters, S3-017 CSV export (tagged below).
 import {
   fireEvent,
   render,

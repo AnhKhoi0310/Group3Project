@@ -129,3 +129,44 @@ Every Sprint 2 test has a one-line comment above it starting with its story ID, 
 4. `test_s2_009_012_review_qa.py` :: `test_switching_targets_sends_only_the_new_targets_reviews`
 5. `test_s2_016_cross_user_isolation.py` :: `test_user_a_context_excludes_user_b_reviews`
 6. `frontend/src/pages/TargetSwitchFlow.test.tsx`
+
+## Sprint 3 test map
+
+Every Sprint 3 test has a one-line comment above it saying what it checks, usually starting with its story ID. Search a story ID across `backend/tests` and `frontend/src` (Ctrl+Shift+F in VS Code, for example `S3-016`). The team feature uses `S3-EXT`.
+
+| Story | What it covers | Backend (`backend/tests/`) | Frontend (`frontend/src/`) |
+|---|---|---|---|
+| S3-001 | Name and save, analysis sidebar | `test_s3_003_005_lifecycle.py` | `components/AnalysisLifecycle.test.tsx` |
+| S3-002 | Rename | `test_s3_002_rename.py` | `components/AnalysisName.test.tsx` |
+| S3-003 | Save As | `test_s3_003_005_lifecycle.py`, `test_s3_ext_media.py` | `components/AnalysisLifecycle.test.tsx`, `pages/TargetWorkspaceQA.test.tsx` |
+| S3-004 | Reopen | `test_s3_003_005_lifecycle.py` | `components/AnalysisLifecycle.test.tsx` |
+| S3-005 | Delete | `test_s3_003_005_lifecycle.py` | `components/AnalysisLifecycle.test.tsx` |
+| S3-006 | Save Q&A history | `test_s3_006_qa_history.py` | |
+| S3-007 | Restore Q&A history | `test_s3_006_qa_history.py` | `components/QuestionPanel.test.tsx` |
+| S3-008 | Clear Q&A history | `test_s3_006_qa_history.py` | `components/QuestionPanel.test.tsx` |
+| S3-009 | Refresh an analysis | `test_s3_009_reingest.py` | `pages/TargetWorkspacePage.test.tsx` |
+| S3-010 | Refresh becomes the current dataset | `test_s3_009_reingest.py` | |
+| S3-011 | No duplicates on refresh | `test_s3_011_duplicates.py` | |
+| S3-012 | Failed refresh keeps the last good data | `test_s3_009_reingest.py` | `pages/TargetWorkspacePage.test.tsx` |
+| S3-013 | Supporting evidence | `test_s3_006_qa_history.py` | `components/QuestionPanel.states.test.tsx` |
+| S3-014 | Supporting reviews | | `components/QuestionPanel.states.test.tsx` |
+| S3-015 | Complete review browser | | `components/ReviewList.test.tsx` |
+| S3-016 | Rating and date filters | | `components/reviewFilters.test.ts`, `components/ReviewList.test.tsx` |
+| S3-017 | CSV export | | `api/client.test.ts`, `components/ReviewList.test.tsx` |
+| S3-018 | Markdown export | `test_s3_018_markdown_export.py` | `components/AnalysisMarkdownExport.test.tsx` |
+| S3-019 | Export names | `test_s3_019_export_names.py` | `components/ReviewList.s3-019.test.tsx` |
+| S3-EXT | Team feature: curated review media | `test_s3_ext_media.py` | `components/ReviewMediaPanel.test.tsx` |
+
+S3-020 (public deployment) has no automated test; it is checked on the live URL.
+
+**Tests the demo asks for** (Sprint 3 demo script, section 3.7):
+
+| Evidence | Test |
+|---|---|
+| Save As or analysis lifecycle | `test_s3_003_005_lifecycle.py` :: `test_save_as_creates_a_separate_analysis` |
+| Q&A history persistence | `test_s3_006_qa_history.py` :: `test_get_question_history_restores_exchanges_in_creation_order` |
+| Duplicate prevention on refresh | `test_s3_011_duplicates.py` :: `test_source_less_review_matches_existing_fingerprint_review` |
+| Failed refresh keeps data | `test_s3_009_reingest.py` :: `test_failed_reingest_preserves_previously_collected_dataset` |
+| Evidence belongs to the active dataset | `test_s2_009_012_review_qa.py` :: `test_cited_ids_outside_the_supplied_reviews_are_dropped` |
+| Export | `test_s3_018_markdown_export.py` :: `test_markdown_export_is_denied_to_another_user_without_leaking_data` |
+| Team feature, non-happy path | `test_s3_ext_media.py` :: `test_media_non_happy_paths_enforce_ownership_and_validation` |

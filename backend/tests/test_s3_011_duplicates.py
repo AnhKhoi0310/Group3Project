@@ -1,3 +1,5 @@
+# Sprint 3: S3-011 no duplicate reviews when refreshing (source ID or fingerprint).
+# Search a story ID (for example S3-016) to find its tests. Map: docs/testing.md
 """Focused tests for S3-011 duplicate review reconciliation."""
 
 from sqlalchemy import select
@@ -55,6 +57,7 @@ def target_reviews(db, target_id: int) -> list[Review]:
     )
 
 
+# S3-011: a review that later gains a source ID isn't saved twice
 def test_source_id_is_attached_to_existing_fingerprint_review(db):
     """A newly available stable ID should identify the existing review."""
     target = create_target(db, "s3-011-fingerprint-to-id")
@@ -78,6 +81,7 @@ def test_source_id_is_attached_to_existing_fingerprint_review(db):
     assert rows[0].source_review_id == "stable-1"
 
 
+# S3-011: a review with no source ID matches its earlier copy by fingerprint
 def test_source_less_review_matches_existing_fingerprint_review(db):
     """A review without a source ID should reuse a fingerprint-only row."""
     target = create_target(db, "s3-011-fingerprint-match")
@@ -93,6 +97,7 @@ def test_source_less_review_matches_existing_fingerprint_review(db):
     assert rows[0].source_review_id is None
 
 
+# S3-011: a review with no source ID matches one saved with an ID
 def test_source_less_review_matches_existing_source_id_review(db):
     """A missing incoming source ID must not duplicate an identified review."""
     target = create_target(db, "s3-011-source-id-match")
@@ -116,6 +121,7 @@ def test_source_less_review_matches_existing_source_id_review(db):
     assert rows[0].source_review_id == "stable-2"
 
 
+# S3-011: the same review twice in one batch is saved once
 def test_new_source_less_review_is_indexed_for_batch_deduplication(db):
     """New fingerprint-only rows should prevent duplicates later in the batch."""
     target = create_target(db, "s3-011-new-fingerprint")

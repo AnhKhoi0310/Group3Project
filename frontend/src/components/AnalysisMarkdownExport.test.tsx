@@ -1,3 +1,5 @@
+// Sprint 3: S3-018 Markdown export button.
+// Search a story ID (for example S3-016) to find its tests. Map: docs/testing.md
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import type { ApiClient } from "../api/client";
@@ -13,6 +15,7 @@ const TARGET: AnalysisTarget = {
 };
 
 describe("AnalysisActions: Markdown export (S3-018)", () => {
+  // S3-018, S3-019: downloads the analysis as <name>-analysis.md
   it("downloads the active analysis as a meaningful Markdown filename", async () => {
     const download = vi
       .fn()
@@ -51,6 +54,7 @@ describe("AnalysisActions: Markdown export (S3-018)", () => {
     click.mockRestore();
   });
 
+  // S3-018: a failed export shows a safe error
   it("shows a safe error when the Markdown export fails", async () => {
     const api = {
       request: vi.fn(),
