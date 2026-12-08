@@ -32,6 +32,7 @@ from app.repositories.reviews import (
 from app.repositories.targets import get_target_for_owner
 from app.schemas import ReviewCreate
 from app.services.ingestion import IngestionError, collect_reviews
+from app.services.markdown_export import filename_slug
 
 logger = logging.getLogger(__name__)
 
@@ -158,8 +159,6 @@ def start_ingestion(
     fetch: Annotated[Callable[[str], list[dict]], Depends(get_review_fetcher)],
 ) -> IngestionRead:
     """Collect, normalize, and persist reviews for an owned target."""
-
-    # Ownership is checked before an attempt is created or the provider is called.
     try:
         target = get_target_for_owner(session, target_id, owner_id=user.id)
     except SQLAlchemyError:
@@ -185,7 +184,6 @@ def start_ingestion(
         ) from None
 
     try:
-        # Never accept a URL or owner identifier from the request body.
         outcome = collect_reviews(target.source_url, fetch)
     except IngestionError as exc:
         logger.warning(
@@ -206,8 +204,6 @@ def start_ingestion(
         ) from None
 
     try:
-        # save_reviews adds rows but does not commit. complete_attempt commits
-        # review rows and the succeeded attempt in one database transaction.
         save_reviews(
             session,
             target_id=target.id,
@@ -224,9 +220,6 @@ def start_ingestion(
     except SQLAlchemyError:
         session.rollback()
         logger.exception("Could not persist ingestion for target %s", target.id)
-
-        # The attempt was committed before provider work, so it can be marked
-        # failed after rolling back the review transaction.
         try:
             failed_attempt = session.get(IngestionAttempt, attempt.id)
             if failed_attempt is not None:
@@ -237,7 +230,6 @@ def start_ingestion(
                 "Could not record persistence failure for attempt %s",
                 attempt.id,
             )
-
         raise ApiError(
             status.HTTP_500_INTERNAL_SERVER_ERROR,
             "ingestion_persistence_error",
@@ -257,12 +249,10 @@ def get_latest_ingestion(
     session: Annotated[Session, Depends(get_session)],
 ) -> IngestionRead | None:
     """Return the latest persisted attempt after verifying target ownership."""
-
     try:
         target = get_target_for_owner(session, target_id, owner_id=user.id)
         if target is None:
             raise _target_not_found()
-
         attempt = get_latest_attempt_for_target(session, target.id)
         return _attempt_response(attempt) if attempt is not None else None
     except ApiError:
@@ -292,20 +282,17 @@ def create_target_review(
     session: Annotated[Session, Depends(get_session)],
 ) -> ReviewRead:
     """Create a review only when the authenticated user owns its parent target."""
-
     try:
         target = get_target_for_owner(session, target_id, owner_id=user.id)
         if target is None:
             raise _target_not_found()
-
-        review = create_review(
+        return create_review(
             session,
             target_id=target.id,
             source_platform=target.platform,
             text=payload.text,
             rating=payload.rating,
         )
-        return review
     except ApiError:
         raise
     except SQLAlchemyError:
@@ -329,7 +316,6 @@ def get_target_reviews(
     session: Annotated[Session, Depends(get_session)],
 ) -> list[ReviewRead]:
     """Return reviews only after verifying ownership of their parent target."""
-
     try:
         target = get_target_for_owner(session, target_id, owner_id=user.id)
         if target is None:
@@ -350,12 +336,10 @@ def _safe_csv_text(value: str | None) -> str:
     """Prevent untrusted text from being interpreted as a spreadsheet formula."""
     if value is None:
         return ""
-
     if value.lstrip().startswith(("=", "+", "-", "@")) or value.startswith(
         ("\t", "\r", "\n")
     ):
         return "'" + value
-
     return value
 
 
@@ -366,17 +350,14 @@ def export_target_reviews(
     session: Annotated[Session, Depends(get_session)],
 ) -> Response:
     """Export all persisted reviews for a target owned by the current user."""
-
     try:
         target = get_target_for_owner(session, target_id, owner_id=user.id)
         if target is None:
             raise _target_not_found()
 
         reviews = list_reviews_for_target(session, target.id)
-
         output = io.StringIO(newline="")
         writer = csv.writer(output)
-
         writer.writerow(
             [
                 "review_id",
@@ -409,12 +390,11 @@ def export_target_reviews(
             media_type="text/csv; charset=utf-8",
             headers={
                 "Content-Disposition": (
-                    f'attachment; filename="reviewlens-target-{target_id}-reviews.csv"'
+                    f'attachment; filename="{filename_slug(target.name, target.id)}-reviews.csv"'
                 ),
                 "Cache-Control": "no-store",
             },
         )
-
     except ApiError:
         raise
     except SQLAlchemyError:
@@ -445,7 +425,6 @@ def get_target_review_summary(
         target = get_target_for_owner(session, target_id, owner_id=user.id)
         if target is None:
             raise _target_not_found()
-
         summary = summarize_reviews_for_target(session, target.id)
         return ReviewSummaryRead(
             target_id=target.id,
