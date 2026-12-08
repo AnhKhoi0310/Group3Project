@@ -32,6 +32,7 @@ from app.repositories.reviews import (
 from app.repositories.targets import get_target_for_owner
 from app.schemas import ReviewCreate
 from app.services.ingestion import IngestionError, collect_reviews
+from app.services.website_context import discover_website_context
 from app.services.markdown_export import filename_slug
 
 logger = logging.getLogger(__name__)
@@ -202,6 +203,11 @@ def start_ingestion(
             f"ingestion_{exc.category}",
             message,
         ) from None
+
+    website_url, website_content = discover_website_context(target.source_url)
+    target.website_url = website_url
+    target.website_content = website_content
+    target.website_status = "found" if website_url and website_content else "not_found"
 
     try:
         save_reviews(
