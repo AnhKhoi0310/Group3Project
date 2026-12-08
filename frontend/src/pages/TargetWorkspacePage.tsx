@@ -18,6 +18,7 @@ import LoadingIndicator from "../components/LoadingIndicator";
 import PlaceGallery from "../components/PlaceGallery";
 import QuestionPanel from "../components/QuestionPanel";
 import ReviewList, { focusReview } from "../components/ReviewList";
+import ReviewMediaPanel from "../components/ReviewMediaPanel";
 import ReviewSummaryCard from "../components/ReviewSummaryCard";
 import TargetSwitcher from "../components/TargetSwitcher";
 
@@ -437,6 +438,13 @@ export default function TargetWorkspacePage() {
             onReviewCount={setReviewCount}
           />
         </div>
+
+        <ReviewMediaPanel
+          api={api}
+          targetId={String(target.id)}
+          targetName={target.name}
+          refreshKey={reviewsVersion}
+        />
 
         <ReviewList
           api={api}
