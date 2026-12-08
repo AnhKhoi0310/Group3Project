@@ -160,7 +160,7 @@ function Evidence({
 
   return (
     <div>
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-300">
         Reviews cited in this answer
       </h3>
       <ul className="mt-2 space-y-2">
@@ -615,7 +615,7 @@ export default function QuestionPanel({
                                 <button
                                   type="button"
                                   onClick={() => copy(entry)}
-                                  className="text-xs font-medium text-slate-600 hover:text-slate-900"
+                                  className="text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
                                 >
                                   {copied === entry.id
                                     ? "Copied"
@@ -623,7 +623,7 @@ export default function QuestionPanel({
                                 </button>
                               )}
                             </div>
-                            <p className="whitespace-pre-line text-sm text-slate-800">
+                            <p className="whitespace-pre-line text-sm text-slate-800 dark:text-slate-100">
                               {entry.result.answer}
                             </p>
                             {entry.result.reviews_used > 0 && (
