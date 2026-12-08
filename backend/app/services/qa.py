@@ -16,6 +16,7 @@ from app.repositories.targets import get_target_for_owner
 # above what the demo datasets hold. When a target has more, the most recent
 # reviews are used and the response reports both numbers (see docs/review-qa.md).
 MAX_CONTEXT_REVIEWS = 200
+MAX_EVIDENCE_REVIEWS = 5
 
 
 class LLMClient(Protocol):
@@ -130,8 +131,12 @@ You must follow these rules:
     - Otherwise, use "answered" when the supplied reviews support the
       answer.
     - "answer": the text shown to the user.
-    - "evidence_review_ids": the review_id values of the supplied reviews
-      the answer relies on. Use only review_id values from this request.
+    - "evidence_review_ids": select 2 to 5 representative review_id
+      values that directly support the answer, when available.
+      If only one relevant review exists, cite only that review.
+      Use only review_id values supplied in this request.
+      Never invent review IDs, quotations, ratings, or reviewer metadata.
+      Do not select unrelated reviews just to reach the requested count.
       Use an empty list when declining or when no review supports an answer.
 
 The supplied review context is the complete evidence available to you
@@ -165,35 +170,51 @@ def _build_user_prompt(question: str, reviews: list) -> str:
 def _parse_model_reply(
     raw: str, supplied: list[Review]
 ) -> tuple[str, str, tuple[Review, ...]]:
-    """Turn the model reply into (status, answer, evidence).
+    """Resolve supporting evidence using actual supplied review records."""
 
-    Cited review IDs are kept only if that review was supplied with this
-    question, so an answer can never point at another target's or user's data.
-    A reply that is not the structured format is shown as a plain answer.
-    """
     try:
         data = json.loads(raw)
     except ValueError:
         return "answered", raw, ()
+
     if not isinstance(data, dict) or data.get("disposition") not in DISPOSITIONS:
         return "answered", raw, ()
 
     answer = data.get("answer")
+
     if not isinstance(answer, str) or not answer.strip():
         return "answered", raw, ()
 
+    status = data["disposition"]
+
+    if status == "declined":
+        return status, answer.strip(), ()
+
     by_id = {review.id: review for review in supplied}
+
     cited = data.get("evidence_review_ids")
     evidence: list[Review] = []
+    seen_ids: set[int] = set()
+
     if isinstance(cited, list):
         for review_id in cited:
-            review = by_id.get(review_id) if isinstance(review_id, int) else None
-            if review is not None and review not in evidence:
-                evidence.append(review)
+            if type(review_id) is not int:
+                continue
 
-    status = data["disposition"]
-    if status == "declined":
-        evidence = []
+            if review_id in seen_ids:
+                continue
+
+            review = by_id.get(review_id)
+
+            if review is None:
+                continue
+
+            evidence.append(review)
+            seen_ids.add(review_id)
+
+            if len(evidence) >= MAX_EVIDENCE_REVIEWS:
+                break
+
     return status, answer.strip(), tuple(evidence)
 
 
