@@ -460,7 +460,7 @@ export default function TargetWorkspacePage() {
           targetName={target.name}
           platformLabel={platformLabel}
           reviewCount={reviewCount}
-          websiteAvailable={target.website_status === "found" && Boolean(target.website_url)}
+          websiteAvailable={\n            target.website_status === "found" && Boolean(target.website_url)\n          }
           collecting={isProcessing}
           onCollect={collect}
           onClose={closeChat}
