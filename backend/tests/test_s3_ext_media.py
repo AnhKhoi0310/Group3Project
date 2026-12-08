@@ -24,7 +24,12 @@ class FakeVerifier:
 
 
 @pytest.fixture
-def client(db: Session):
+def client(db: Session, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("DATABASE_URL", "mysql+pymysql://test:test@localhost/test")
+    monkeypatch.setenv("FIREBASE_PROJECT_ID", "test-project")
+    monkeypatch.setenv("FIREBASE_CREDENTIALS_PATH", "secrets/test.json")
+    monkeypatch.setenv("REVIEW_PROVIDER_API_KEY", "test-key")
+
     def override_session():
         yield db
 
