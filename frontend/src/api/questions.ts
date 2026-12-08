@@ -62,7 +62,7 @@ export function askQuestion(
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question, use_website_context: useWebsiteContext }),
+      body: JSON.stringify(useWebsiteContext ? { question, use_website_context: true } : { question }),
     },
   );
 }
