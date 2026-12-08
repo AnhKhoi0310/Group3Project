@@ -111,8 +111,8 @@ def test_review_without_photos_lists_an_empty_photo_list(client, fetcher):
     assert (review["reviewer_avatar_url"], review["image_urls"]) == (None, [])
 
 
-# Photos: re-collecting adds photos without changing text or rating
-def test_recollecting_fills_in_photos_without_changing_the_review(
+# Photos: re-collecting updates review fields and fills in missing photos
+def test_recollecting_updates_review_and_fills_in_photos(
     client, fetcher, session_factory
 ):
     target = s1_helpers.create_target(client)
@@ -125,9 +125,10 @@ def test_recollecting_fills_in_photos_without_changing_the_review(
     with session_factory() as session:
         rows = session.scalars(select(Review).where(Review.target_id == target["id"]))
         rows = list(rows)
+
     assert len(rows) == 1
-    assert second["reviews_found"] == 1  # found again, but not saved twice
-    assert (rows[0].text, rows[0].rating) == ("Original text.", 4)
+    assert second["reviews_found"] == 1
+    assert (rows[0].text, rows[0].rating) == ("Edited text upstream.", 5)
     assert rows[0].reviewer_avatar_url == AVATAR
     assert rows[0].image_urls == [PHOTO_1, PHOTO_2]
 
@@ -145,6 +146,7 @@ def test_existing_photos_are_not_replaced(client, fetcher, session_factory):
         row = session.scalars(
             select(Review).where(Review.target_id == target["id"])
         ).one()
+
     assert row.image_urls == [PHOTO_1]
 
 
