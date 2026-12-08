@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ApiError, type ApiClient } from "../api/client";
 import { exportReviews, listReviews, type Review } from "../api/reviews";
+import { getTarget } from "../api/targets";
 import Avatar from "./Avatar";
 import ErrorMessage from "./ErrorMessage";
 import PhotoLightbox, { type Photo } from "./PhotoLightbox";
@@ -26,7 +27,6 @@ const SORTS: Record<SortKey, string> = {
   photos: "Most photos",
 };
 
-/** Ask the review list to scroll to one review and highlight it. */
 export function focusReview(reviewId: number): void {
   window.dispatchEvent(
     new CustomEvent<number>(FOCUS_REVIEW_EVENT, { detail: reviewId }),
@@ -36,7 +36,6 @@ export function focusReview(reviewId: number): void {
 interface Props {
   api: ApiClient;
   targetId: string;
-  /** Change this value to reload, for example after a collection finishes. */
   refreshKey: number;
 }
 
@@ -45,7 +44,6 @@ interface OpenPhotos {
   index: number;
 }
 
-/** A review's photos as small buttons that open the full-size view. */
 export function ReviewPhotos({
   review,
   onOpen,
@@ -92,7 +90,6 @@ export function ReviewPhotos({
   );
 }
 
-/** Wraps each case-insensitive match of the search in a highlight. */
 export function Highlight({ text, query }: { text: string; query: string }) {
   const term = query.trim();
   if (!term) return <>{text}</>;
@@ -122,29 +119,37 @@ function sortReviews(reviews: Review[], sort: SortKey): Review[] {
       (a, b) => (b.image_urls?.length ?? 0) - (a.image_urls?.length ?? 0),
     );
   }
-  return copy; // "newest" keeps the server's newest-first order
+  return copy;
+}
+
+function filenameSlug(name: string, targetId: string): string {
+  const slug = name
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+  return slug || `analysis-${targetId}`;
 }
 
 /**
- * Explore the reviews saved for one target: search, filter by stars, sort,
- * and scroll within the panel. Other components can jump to a review with
- * focusReview(id).
+ * Explore saved reviews for one target. The target name is loaded from the
+ * owned target endpoint so the CSV filename remains meaningful after renames.
  */
 export default function ReviewList({ api, targetId, refreshKey }: Props) {
   const searchId = useId();
   const sortId = useId();
   const [reviews, setReviews] = useState<Review[] | null>(null);
+  const [targetName, setTargetName] = useState("");
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [stars, setStars] = useState<number | null>(null);
   const [sort, setSort] = useState<SortKey>("newest");
-  // Pending selections do not change the displayed reviews until Apply.
   const [draftFilters, setDraftFilters] = useState<ReviewFilters>({
     ...EMPTY_REVIEW_FILTERS,
   });
-  // Only these committed filters affect the visible review dataset.
   const [appliedFilters, setAppliedFilters] = useState<ReviewFilters>({
     ...EMPTY_REVIEW_FILTERS,
   });
@@ -156,7 +161,6 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
   useEffect(() => {
     let active = true;
     setError("");
-
     listReviews(api, targetId)
       .then((data) => {
         if (active) setReviews(Array.isArray(data) ? data : []);
@@ -165,13 +169,26 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
         if (!active) return;
         setError(caught instanceof ApiError ? caught.message : UNEXPECTED);
       });
-
     return () => {
       active = false;
     };
   }, [api, targetId, refreshKey]);
 
-  // S3-016: Reset filters whenever the active AnalysisTarget changes.
+  useEffect(() => {
+    let active = true;
+    setTargetName("");
+    getTarget(api, targetId)
+      .then((target) => {
+        if (active) setTargetName(target.name);
+      })
+      .catch(() => {
+        if (active) setTargetName("");
+      });
+    return () => {
+      active = false;
+    };
+  }, [api, targetId]);
+
   useEffect(() => {
     setDraftFilters({ ...EMPTY_REVIEW_FILTERS });
     setAppliedFilters({ ...EMPTY_REVIEW_FILTERS });
@@ -181,7 +198,6 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
     setSort("newest");
   }, [targetId]);
 
-  // Jump requests from the chat: clear filters that might hide the review.
   useEffect(() => {
     function onFocus(event: Event) {
       const id = (event as CustomEvent<number>).detail;
@@ -214,58 +230,43 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
     return result;
   }, [reviews]);
 
-  // Apply advanced filters, then existing text search and star chips.
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
-
     const advancedFiltered = filterReviews(reviews ?? [], appliedFilters);
-
     const filtered = advancedFiltered.filter((review) => {
-      if (stars !== null && Math.round(review.rating) !== stars) {
-        return false;
-      }
-
+      if (stars !== null && Math.round(review.rating) !== stars) return false;
       if (!term) return true;
-
       return (
         review.text.toLowerCase().includes(term) ||
         (review.reviewer_name ?? "").toLowerCase().includes(term)
       );
     });
-
     return sortReviews(filtered, sort);
   }, [reviews, appliedFilters, query, stars, sort]);
 
   const total = reviews?.length ?? 0;
-
   const advancedFiltering =
     appliedFilters.minRating !== null ||
     appliedFilters.maxRating !== null ||
     appliedFilters.startDate !== "" ||
     appliedFilters.endDate !== "";
-
   const filtering = query.trim() !== "" || stars !== null || advancedFiltering;
 
-  // Commit the pending filter selections only when the values are valid.
   function applyFilters() {
-    const error = validateReviewFilters(draftFilters);
-
-    if (error) {
-      setFilterError(error);
+    const validationError = validateReviewFilters(draftFilters);
+    if (validationError) {
+      setFilterError(validationError);
       return;
     }
-
     setAppliedFilters({ ...draftFilters });
     setFilterError("");
   }
 
-  // Discard uncommitted changes, leaving the active filters unchanged.
   function cancelFilters() {
     setDraftFilters({ ...appliedFilters });
     setFilterError("");
   }
 
-  // Restore the complete dataset and clear existing search/star filters.
   function clearFilters() {
     setDraftFilters({ ...EMPTY_REVIEW_FILTERS });
     setAppliedFilters({ ...EMPTY_REVIEW_FILTERS });
@@ -274,22 +275,20 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
     setFilterError("");
   }
 
-  // S3-017: Export the full persisted dataset, not the filtered view.
   async function handleExport() {
     if (exporting) return;
-
     setExporting(true);
     setExportError("");
-
     try {
       const blob = await exportReviews(api, targetId);
       const url = URL.createObjectURL(blob);
-
       try {
         const link = document.createElement("a");
         link.href = url;
-        link.download = `reviewlens-target-${targetId}-reviews.csv`;
-
+        link.download = `${filenameSlug(
+          targetName || `analysis-${targetId}`,
+          targetId,
+        )}-reviews.csv`;
         document.body.appendChild(link);
         link.click();
         link.remove();
@@ -324,7 +323,6 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
           <h2 id="saved-reviews" className="text-lg font-semibold">
             Saved reviews{reviews ? ` (${reviews.length})` : ""}
           </h2>
-
           {!error && reviews !== null && (
             <button
               type="button"
@@ -343,7 +341,6 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
           </p>
         )}
 
-        {/* S3-016: Preview the same filtered dataset shown below. */}
         {!error && reviews !== null && (
           <section
             aria-label="Review Preview"
@@ -357,7 +354,6 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
                 {visible.length} matching of {total} total
               </span>
             </div>
-
             {visible.length === 0 ? (
               <p className="text-sm text-slate-600">
                 No matching reviews to preview.
@@ -379,7 +375,6 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
                 ))}
               </ul>
             )}
-
             {visible.length > 3 && (
               <p className="text-xs text-slate-500">
                 Showing the first 3 matching reviews here. Browse all matching
@@ -389,7 +384,6 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
           </section>
         )}
 
-        {/* S3-016: Make the currently applied filter values visible. */}
         {advancedFiltering && (
           <div
             role="status"
@@ -399,7 +393,6 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
             <p className="text-sm font-semibold text-indigo-900">
               Active filters
             </p>
-
             <p className="mt-1 text-sm text-indigo-800">
               {[
                 appliedFilters.minRating !== null
@@ -423,12 +416,10 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
 
         {total > 0 && (
           <>
-            {/* S3-016: Advanced rating and date filters */}
             <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
               <h3 className="text-sm font-semibold text-slate-800">
                 Advanced review filters
               </h3>
-
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label
@@ -458,7 +449,6 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
                     ))}
                   </select>
                 </div>
-
                 <div>
                   <label
                     htmlFor="max-review-rating"
@@ -487,7 +477,6 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
                     ))}
                   </select>
                 </div>
-
                 <div>
                   <label
                     htmlFor="start-review-date"
@@ -508,7 +497,6 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
                     className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
                   />
                 </div>
-
                 <div>
                   <label
                     htmlFor="end-review-date"
@@ -530,13 +518,11 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
                   />
                 </div>
               </div>
-
               {filterError && (
                 <p role="alert" className="text-sm text-red-700">
                   {filterError}
                 </p>
               )}
-
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
@@ -545,7 +531,6 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
                 >
                   Apply filters
                 </button>
-
                 <button
                   type="button"
                   onClick={cancelFilters}
@@ -553,7 +538,6 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
                 >
                   Cancel
                 </button>
-
                 <button
                   type="button"
                   onClick={clearFilters}
@@ -562,7 +546,6 @@ export default function ReviewList({ api, targetId, refreshKey }: Props) {
                   Clear all filters
                 </button>
               </div>
-
               <p className="text-xs text-slate-500">
                 Date ranges are inclusive. Reviews without a recognized calendar
                 date are excluded when date filtering is active.

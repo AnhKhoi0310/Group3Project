@@ -139,3 +139,43 @@ class QAExchange(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.now(), nullable=False
     )
+
+
+# --------------------------------------------------------------------------------------
+class TargetMediaPin(Base):
+    """A user-curated (pinned) review photo owned through an AnalysisTarget.
+
+    Satisfies S3-EXT-01:
+    - Links a persisted Review photo (`review_id`, `image_url`) to an owned
+      `AnalysisTarget` (`target_id`) with cascading deletion.
+    - Stores an optional `analyst_note` and prevents duplicate pins via a
+      unique constraint on `(target_id, review_id, image_url)`.
+    """
+
+    __tablename__ = "target_media_pins"
+    __table_args__ = (
+        UniqueConstraint(
+            "target_id",
+            "review_id",
+            "image_url",
+            name="uq_target_media_pins_target_review_url",
+        ),
+        Index("ix_target_media_pins_target_id_id", "target_id", "id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    target_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("analysis_targets.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    review_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("reviews.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    image_url: Mapped[str] = mapped_column(String(700), nullable=False)
+    analyst_note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, server_default=func.now(), nullable=False
+    )
