@@ -1,3 +1,4 @@
+
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
@@ -38,7 +39,8 @@ def save_reviews(
 
     Satisfies S3-009 and S3-010:
     - Merge newly fetched reviews into the existing dataset.
-    - Update existing reviews using refreshed source fields.
+    - Preserve existing review text and rating for known reviews.
+    - Fill in missing reviewer media without replacing existing photos.
     - Preserve reviews absent from partial or throttled responses.
     - Remove absent reviews only when the dataset is confirmed complete.
 
@@ -102,20 +104,17 @@ def save_reviews(
 
 
 def _refresh_existing_review(review: Review, item: dict) -> None:
-    """Update an existing review using refreshed source data."""
-    review.text = item["text"]
-    review.rating = item["rating"]
-
+    """Fill missing reviewer metadata without replacing existing review data."""
     if item.get("author") is not None:
         review.reviewer_name = item["author"]
 
     if item.get("date") is not None:
         review.review_date = item["date"]
 
-    if item.get("avatar_url"):
+    if not review.reviewer_avatar_url and item.get("avatar_url"):
         review.reviewer_avatar_url = item["avatar_url"]
 
-    if item.get("image_urls"):
+    if not review.image_urls and item.get("image_urls"):
         review.image_urls = item["image_urls"]
 
 
