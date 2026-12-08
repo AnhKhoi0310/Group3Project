@@ -1,4 +1,3 @@
-
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
@@ -97,9 +96,7 @@ def save_reviews(
         ]
 
         if stale_ids:
-            session.execute(
-                delete(Review).where(Review.id.in_(stale_ids))
-            )
+            session.execute(delete(Review).where(Review.id.in_(stale_ids)))
 
     return saved
 
@@ -170,4 +167,3 @@ def summarize_reviews_for_target(
         "average_rating": average_rating,
         "rating_distribution": distribution,
     }
-

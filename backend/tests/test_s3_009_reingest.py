@@ -275,10 +275,7 @@ def test_refresh_promotes_accumulated_dataset(client, db):
     )
     assert response.status_code == 200
 
-    reviews = {
-        r["source_review_id"]: r
-        for r in response.json()
-    }
+    reviews = {r["source_review_id"]: r for r in response.json()}
 
     assert len(reviews) == 3
     assert reviews["rev-1"]["text"] == "Updated review"
