@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.auth import get_token_verifier
 from app.config import CorsSettings, get_settings
 from app.errors import ApiError, handle_api_error, handle_validation_error
-from app.routers import auth, exports, ingestions, questions, targets
+from app.routers import auth, exports, ingestions, media, questions, targets
 
 
 @asynccontextmanager
@@ -33,6 +33,7 @@ app.include_router(targets.router)
 app.include_router(ingestions.router)
 app.include_router(questions.router)
 app.include_router(exports.router)
+app.include_router(media.router)
 
 
 @app.get("/api/health")
