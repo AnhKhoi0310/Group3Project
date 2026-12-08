@@ -44,6 +44,7 @@ interface Props {
    * dataset status is known.
    */
   reviewCount?: number | null | "loading";
+  websiteAvailable?: boolean;
   /** True while reviews are being collected for this target. */
   collecting?: boolean;
   /** Starts a review collection from the empty state. */
@@ -57,6 +58,7 @@ interface Props {
 interface Entry {
   id: number;
   question: string;
+  useWebsiteContext: boolean;
   pending: boolean;
   result?: QuestionAnswer;
   error?: string;
@@ -219,6 +221,7 @@ export default function QuestionPanel({
   targetName,
   platformLabel = "Google Maps",
   reviewCount = null,
+  websiteAvailable = false,
   collecting = false,
   onCollect,
   onClose,
@@ -230,6 +233,7 @@ export default function QuestionPanel({
   const nextId = useRef(1);
   const endOfMessages = useRef<HTMLDivElement>(null);
   const [question, setQuestion] = useState("");
+  const [useWebsiteContext, setUseWebsiteContext] = useState(false);
   const [fieldError, setFieldError] = useState("");
   const [entries, setEntries] = useState<Entry[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(true);
@@ -304,9 +308,9 @@ export default function QuestionPanel({
     );
   }
 
-  async function run(id: number, text: string) {
+  async function run(id: number, text: string, includeWebsite: boolean) {
     try {
-      const result = await askQuestion(api, targetId, text);
+      const result = await askQuestion(api, targetId, text, includeWebsite);
       update(id, { pending: false, result, error: undefined });
     } catch (caught) {
       if (caught instanceof ApiError && caught.fieldErrors.question) {
@@ -334,15 +338,15 @@ export default function QuestionPanel({
     setQuestion("");
     setEntries((current) => [
       ...current,
-      { id, question: trimmed, pending: true },
+      { id, question: trimmed, useWebsiteContext: websiteAvailable && useWebsiteContext, pending: true },
     ]);
-    void run(id, trimmed);
+    void run(id, trimmed, websiteAvailable && useWebsiteContext);
   }
 
   function retry(entry: Entry) {
     if (asking) return;
     update(entry.id, { pending: true, error: undefined });
-    void run(entry.id, entry.question);
+    void run(entry.id, entry.question, entry.useWebsiteContext);
   }
 
   async function clearHistory() {
