@@ -13,9 +13,23 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column("analysis_targets", sa.Column("website_url", sa.String(length=2048), nullable=True))
-    op.add_column("analysis_targets", sa.Column("website_content", sa.Text(), nullable=True))
-    op.add_column("analysis_targets", sa.Column("website_status", sa.String(length=20), server_default="not_found", nullable=False))
+    op.add_column(
+        "analysis_targets",
+        sa.Column("website_url", sa.String(length=2048), nullable=True),
+    )
+    op.add_column(
+        "analysis_targets",
+        sa.Column("website_content", sa.Text(), nullable=True),
+    )
+    op.add_column(
+        "analysis_targets",
+        sa.Column(
+            "website_status",
+            sa.String(length=20),
+            server_default="not_found",
+            nullable=False,
+        ),
+    )
 
 
 def downgrade() -> None:
