@@ -261,6 +261,7 @@ export default function QuestionPanel({
         const restored: Entry[] = records.map((record) => ({
           id: record.id,
           question: record.question,
+          useWebsiteContext: false,
           pending: false,
           result: record,
         }));
