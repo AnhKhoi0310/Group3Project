@@ -1,4 +1,3 @@
-
 import hashlib
 import json
 
@@ -130,7 +129,8 @@ def save_reviews(
                         row.text,
                         row.rating,
                         row.review_date,
-                    ) == fingerprint
+                    )
+                    == fingerprint
                 ),
                 None,
             )
@@ -169,9 +169,7 @@ def save_reviews(
         ]
 
         if stale_ids:
-            session.execute(
-                delete(Review).where(Review.id.in_(stale_ids))
-            )
+            session.execute(delete(Review).where(Review.id.in_(stale_ids)))
 
     return saved
 
@@ -236,15 +234,10 @@ def summarize_reviews_for_target(
         bucket = max(1, min(5, round(rating)))
         distribution[bucket] += 1
 
-    average_rating = (
-        round(sum(ratings) / review_count, 1)
-        if review_count > 0
-        else None
-    )
+    average_rating = round(sum(ratings) / review_count, 1) if review_count > 0 else None
 
     return {
         "review_count": review_count,
         "average_rating": average_rating,
         "rating_distribution": distribution,
     }
-
