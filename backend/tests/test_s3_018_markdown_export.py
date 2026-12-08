@@ -111,7 +111,10 @@ def test_owner_downloads_markdown_with_analysis_ingestion_qa_and_evidence(client
     assert "# Blue Bottle Mint Plaza" in markdown
     assert f"**Analysis ID:** {target['id']}" in markdown
     assert "**Platform:** Google Maps" in markdown
-    assert "google\\.com/maps/place/Example+Cafe/data=\\!1s0x1:0x2" in markdown
+    assert (
+    r"www\.google\.com/maps/place/Example\+Cafe/data=\!1s0x1:0x2"
+    in markdown
+)
     assert "**Persisted reviews:** 1" in markdown
     assert "**Average rating:** 5.0 / 5" in markdown
     assert "**Latest ingestion status:** succeeded" in markdown
