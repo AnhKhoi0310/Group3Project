@@ -30,7 +30,7 @@ function answer(overrides: Partial<QuestionAnswer> = {}): QuestionAnswer {
 
 function renderPanel(
   api = createFakeApi(),
-  options: { history?: unknown[] } = {},
+  options: { history?: unknown[]; websiteAvailable?: boolean } = {},
 ) {
   if (!api.request.getMockImplementation()) {
     api.request.mockImplementation(
@@ -48,6 +48,7 @@ function renderPanel(
       targetId="1"
       targetName="Example Cafe"
       reviewCount={2}
+      websiteAvailable={options.websiteAvailable}
     />,
   );
   return api;
