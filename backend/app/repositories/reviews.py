@@ -1,3 +1,4 @@
+
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
@@ -36,14 +37,11 @@ def save_reviews(
 ) -> int:
     """Save or merge usable reviews for an already-authorized target.
 
-    Satisfies S3-009 (S3-BR-014, S3-BR-015):
-    - Merges newly fetched reviews into the existing persisted dataset by
-      ``source_review_id`` rather than wiping existing rows.
-    - Updates existing reviews in place when re-fetched so already-collected
-      reviews remain current, while preserving existing reviews absent from
-      a partial or throttled response.
-    - Removes previously collected reviews ONLY when ``is_complete_dataset``
-      is explicitly True.
+    Satisfies S3-009 and S3-010:
+    - Merge newly fetched reviews into the existing dataset.
+    - Update existing reviews using refreshed source fields.
+    - Preserve reviews absent from partial or throttled responses.
+    - Remove absent reviews only when the dataset is confirmed complete.
 
     Ownership is inherited from target_id. Callers must verify that the
     authenticated user owns the target before calling this repository.
@@ -52,6 +50,7 @@ def save_reviews(
         Review.target_id == target_id,
         Review.source_review_id.is_not(None),
     )
+
     existing: dict[str, Review] = {
         row.source_review_id: row
         for row in session.scalars(existing_query)
@@ -60,12 +59,15 @@ def save_reviews(
 
     returned_source_ids: set[str] = set()
     saved = 0
+
     for item in reviews:
         source_id = item.get("review_id")
+
         if source_id is not None:
             returned_source_ids.add(source_id)
+
             if source_id in existing:
-                _fill_missing_media(existing[source_id], item)
+                _refresh_existing_review(existing[source_id], item)
                 continue
 
         review = Review(
@@ -79,9 +81,12 @@ def save_reviews(
             reviewer_avatar_url=item.get("avatar_url"),
             image_urls=item.get("image_urls") or None,
         )
+
         session.add(review)
+
         if source_id is not None:
             existing[source_id] = review
+
         saved += 1
 
     if is_complete_dataset:
@@ -90,35 +95,51 @@ def save_reviews(
             for source_id, row in existing.items()
             if source_id not in returned_source_ids
         ]
+
         if stale_ids:
-            session.execute(delete(Review).where(Review.id.in_(stale_ids)))
+            session.execute(
+                delete(Review).where(Review.id.in_(stale_ids))
+            )
 
     return saved
 
 
-def _fill_missing_media(review: Review, item: dict) -> None:
-    """Add photos to a review saved before photos were collected.
+def _refresh_existing_review(review: Review, item: dict) -> None:
+    """Update an existing review using refreshed source data."""
+    review.text = item["text"]
+    review.rating = item["rating"]
 
-    Only empty media fields are filled. Text, rating and everything else that
-    was already saved stays exactly as it was.
-    """
-    if not review.reviewer_avatar_url and item.get("avatar_url"):
+    if item.get("author") is not None:
+        review.reviewer_name = item["author"]
+
+    if item.get("date") is not None:
+        review.review_date = item["date"]
+
+    if item.get("avatar_url"):
         review.reviewer_avatar_url = item["avatar_url"]
-    if not review.image_urls and item.get("image_urls"):
+
+    if item.get("image_urls"):
         review.image_urls = item["image_urls"]
 
 
-def list_reviews_for_target(session: Session, target_id: int) -> list[Review]:
+def list_reviews_for_target(
+    session: Session,
+    target_id: int,
+) -> list[Review]:
     """Return reviews belonging to one already-authorized target."""
     query = (
         select(Review)
         .where(Review.target_id == target_id)
         .order_by(Review.created_at.desc(), Review.id.desc())
     )
+
     return list(session.scalars(query).all())
 
 
-def get_active_reviews_for_target(session: Session, target_id: int) -> list[Review]:
+def get_active_reviews_for_target(
+    session: Session,
+    target_id: int,
+) -> list[Review]:
     """Return the active persisted review dataset for an owned target.
 
     Shared data boundary used by review listing, summary derivation, and Q&A.
@@ -126,19 +147,27 @@ def get_active_reviews_for_target(session: Session, target_id: int) -> list[Revi
     return list_reviews_for_target(session, target_id)
 
 
-def summarize_reviews_for_target(session: Session, target_id: int) -> dict:
+def summarize_reviews_for_target(
+    session: Session,
+    target_id: int,
+) -> dict:
     """Compute review count and rating metrics from active persisted rows."""
     active_reviews = get_active_reviews_for_target(session, target_id)
+
     ratings = [review.rating for review in active_reviews]
     review_count = len(ratings)
+
     distribution = {star: 0 for star in range(1, 6)}
+
     for rating in ratings:
         bucket = max(1, min(5, round(rating)))
         distribution[bucket] += 1
 
     average_rating = round(sum(ratings) / review_count, 1) if review_count > 0 else None
+
     return {
         "review_count": review_count,
         "average_rating": average_rating,
         "rating_distribution": distribution,
     }
+

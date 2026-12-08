@@ -236,3 +236,63 @@ def test_reingest_denies_cross_user_access(client):
     )
     assert resp.status_code == 404
     assert resp.json()["code"] == "target_not_found"
+
+
+def test_refresh_promotes_accumulated_dataset(client, db):
+    """S3-010: Successful refresh updates the current dataset."""
+    target = make_target(client, "token-a")
+
+    app.dependency_overrides[get_review_fetcher] = lambda: (
+        lambda _url: [
+            raw_review("rev-1", rating=3.0, snippet="Original review"),
+            raw_review("rev-2", rating=4.0, snippet="Retained review"),
+        ]
+    )
+
+    first = client.post(
+        f"/api/targets/{target['id']}/ingestions",
+        headers=bearer("token-a"),
+    )
+    assert first.status_code == 200
+
+    app.dependency_overrides[get_review_fetcher] = lambda: (
+        lambda _url: [
+            raw_review("rev-1", rating=5.0, snippet="Updated review"),
+            raw_review("rev-3", rating=3.0, snippet="New review"),
+        ]
+    )
+
+    second = client.post(
+        f"/api/targets/{target['id']}/ingestions",
+        headers=bearer("token-a"),
+    )
+    assert second.status_code == 200
+    assert second.json()["status"] == "succeeded"
+
+    response = client.get(
+        f"/api/targets/{target['id']}/reviews",
+        headers=bearer("token-a"),
+    )
+    assert response.status_code == 200
+
+    reviews = {
+        r["source_review_id"]: r
+        for r in response.json()
+    }
+
+    assert len(reviews) == 3
+    assert reviews["rev-1"]["text"] == "Updated review"
+    assert reviews["rev-1"]["rating"] == 5.0
+    assert reviews["rev-2"]["text"] == "Retained review"
+    assert reviews["rev-3"]["text"] == "New review"
+
+    from app.repositories.reviews import summarize_reviews_for_target
+
+    db.rollback()
+    summary = summarize_reviews_for_target(db, target["id"])
+
+    assert summary["review_count"] == 3
+    assert summary["average_rating"] == 4.0
+    assert summary["rating_distribution"][3] == 1
+    assert summary["rating_distribution"][4] == 1
+    assert summary["rating_distribution"][5] == 1
