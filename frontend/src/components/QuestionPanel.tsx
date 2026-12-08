@@ -157,7 +157,7 @@ function Evidence({
   return (
     <div>
       <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-        Reviews this answer is based on
+        Reviews cited in this answer
       </h3>
       <ul className="mt-2 space-y-2">
         {shown.map((review) => (
@@ -177,7 +177,9 @@ function Evidence({
                 </span>
                 <Stars rating={review.rating} className="text-xs" />
               </div>
-              <p className="mt-1 text-slate-700">{preview(review.text)}</p>
+              <p className="mt-1 whitespace-pre-wrap break-words text-slate-700">
+                {showAll ? review.text : preview(review.text)}
+              </p>
               <ReviewPhotos review={review} onOpen={onOpenPhotos} />
               {onShowReview && (
                 <button
