@@ -164,9 +164,7 @@ def summarize_reviews_for_target(
         bucket = max(1, min(5, round(rating)))
         distribution[bucket] += 1
 
-    average_rating = (
-        round(sum(ratings) / review_count, 1) if review_count > 0 else None
-    )
+    average_rating = round(sum(ratings) / review_count, 1) if review_count > 0 else None
 
     return {
         "review_count": review_count,
