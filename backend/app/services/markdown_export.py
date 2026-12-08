@@ -6,7 +6,6 @@ from datetime import datetime
 
 from app.models import AnalysisTarget, IngestionAttempt, Review
 
-
 _MARKDOWN_SPECIAL = re.compile(r"([\\`*_{}\[\]()#+\-.!|>])")
 
 
@@ -86,9 +85,12 @@ def render_analysis_markdown(
     else:
         lines.extend(
             [
-                f"- **Latest ingestion status:** {_escape_markdown(latest_attempt.status)}",
-                f"- **Reviews found in latest attempt:** {latest_attempt.reviews_found}",
-                f"- **Reviews skipped in latest attempt:** {latest_attempt.reviews_skipped}",
+                "- **Latest ingestion status:** "
+                f"{_escape_markdown(latest_attempt.status)}",
+                "- **Reviews found in latest attempt:** "
+                f"{latest_attempt.reviews_found}",
+                "- **Reviews skipped in latest attempt:** "
+                f"{latest_attempt.reviews_skipped}",
                 f"- **Attempt started:** {_timestamp(latest_attempt.started_at)}",
                 f"- **Attempt completed:** {_timestamp(latest_attempt.completed_at)}",
             ]
@@ -108,10 +110,12 @@ def render_analysis_markdown(
             lines.extend(
                 [
                     "",
-                    f"### {index}. {_escape_markdown(exchange.status.replace('_', ' ').title())}",
+                    f"### {index}. "
+                    f"{_escape_markdown(exchange.status.replace('_', ' ').title())}",
                     "",
                     f"- **Asked:** {_timestamp(exchange.created_at)}",
-                    f"- **Reviews considered:** {exchange.reviews_used} of {exchange.reviews_total}",
+                    "- **Reviews considered:** "
+                    f"{exchange.reviews_used} of {exchange.reviews_total}",
                     "",
                     "**Question**",
                     "",
