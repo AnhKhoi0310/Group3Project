@@ -72,6 +72,7 @@ class QuestionCreate(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     question: str
+    use_website_context: bool = False
 
     @field_validator("question")
     @classmethod
@@ -238,6 +239,7 @@ def ask_question(
             target_id=target_id,
             question=payload.question,
             llm=llm,
+            use_website_context=payload.use_website_context,
         )
     except TargetNotFoundError:
         raise ApiError(
