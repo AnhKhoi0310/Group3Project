@@ -111,6 +111,9 @@ def copy_target_for_owner(
         name=name,
         platform=source.platform,
         source_url=source.source_url,
+        website_url=source.website_url,
+        website_content=source.website_content,
+        website_status=source.website_status,
     )
     session.add(copy)
     session.flush()
