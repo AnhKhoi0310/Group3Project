@@ -14,9 +14,11 @@ const TARGET: AnalysisTarget = {
 
 describe("AnalysisActions: Markdown export (S3-018)", () => {
   it("downloads the active analysis as a meaningful Markdown filename", async () => {
-    const download = vi.fn().mockResolvedValue(
-      new Blob(["# Blue Bottle Mint Plaza"], { type: "text/markdown" }),
-    );
+    const download = vi
+      .fn()
+      .mockResolvedValue(
+        new Blob(["# Blue Bottle Mint Plaza"], { type: "text/markdown" }),
+      );
     const api = {
       request: vi.fn(),
       download,
@@ -39,14 +41,10 @@ describe("AnalysisActions: Markdown export (S3-018)", () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Download Markdown" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Download Markdown" }));
 
     await waitFor(() => {
-      expect(download).toHaveBeenCalledWith(
-        "/api/targets/12/analysis/export",
-      );
+      expect(download).toHaveBeenCalledWith("/api/targets/12/analysis/export");
       expect(click).toHaveBeenCalledTimes(1);
     });
     expect(createObjectURL).toHaveBeenCalledWith(expect.any(Blob));
@@ -56,7 +54,9 @@ describe("AnalysisActions: Markdown export (S3-018)", () => {
   it("shows a safe error when the Markdown export fails", async () => {
     const api = {
       request: vi.fn(),
-      download: vi.fn().mockRejectedValue(new Error("database password leaked")),
+      download: vi
+        .fn()
+        .mockRejectedValue(new Error("database password leaked")),
     } as unknown as ApiClient;
 
     render(
@@ -65,9 +65,7 @@ describe("AnalysisActions: Markdown export (S3-018)", () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Download Markdown" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Download Markdown" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Something went wrong on our side. Please try again.",

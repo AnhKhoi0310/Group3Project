@@ -243,9 +243,7 @@ export default function AnalysisActions({
       anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
     } catch (caught) {
-      setExportError(
-        caught instanceof ApiError ? caught.message : UNEXPECTED,
-      );
+      setExportError(caught instanceof ApiError ? caught.message : UNEXPECTED);
     } finally {
       setExporting(false);
     }
