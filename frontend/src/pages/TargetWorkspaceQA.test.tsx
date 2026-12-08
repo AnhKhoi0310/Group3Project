@@ -60,7 +60,11 @@ it("opens questions only after reviews are collected from the empty state", asyn
 
   expect(await screen.findByText("No reviews to analyze yet")).toBeVisible();
   expect(screen.getByLabelText("Your question")).toBeDisabled();
-  expect(await screen.findByText("No customer photos yet")).toBeVisible();
+  expect(
+    await screen.findByRole("heading", {
+      name: "Review media for Joe's Pizza",
+    }),
+  ).toBeVisible();
 
   fireEvent.click(screen.getByRole("button", { name: "Collect reviews now" }));
 

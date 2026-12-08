@@ -15,7 +15,6 @@ import Button from "../components/Button";
 import ChatDock, { clampWidth, DEFAULT_WIDTH } from "../components/ChatDock";
 import ErrorMessage from "../components/ErrorMessage";
 import LoadingIndicator from "../components/LoadingIndicator";
-import PlaceGallery from "../components/PlaceGallery";
 import QuestionPanel from "../components/QuestionPanel";
 import ReviewList, { focusReview } from "../components/ReviewList";
 import ReviewMediaPanel from "../components/ReviewMediaPanel";
@@ -318,50 +317,38 @@ export default function TargetWorkspacePage() {
       </aside>
 
       <div className="min-w-0 flex-1 space-y-6">
-        <div className="grid gap-6 xl:grid-cols-2">
-          <div className="space-y-4 rounded-lg border border-slate-200 bg-white p-6">
-            <div>
-              <Link
-                to="/targets"
-                className="text-sm font-medium text-indigo-700"
-              >
-                Back to your targets
-              </Link>
+        <div className="space-y-4 rounded-lg border border-slate-200 bg-white p-6">
+          <div>
+            <Link to="/targets" className="text-sm font-medium text-indigo-700">
+              Back to your targets
+            </Link>
 
-              <AnalysisName api={api} target={target} onRenamed={setTarget} />
+            <AnalysisName api={api} target={target} onRenamed={setTarget} />
 
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-medium text-slate-700">
-                  {platformLabel}
-                </span>
-              </div>
-
-              <p className="mt-2 text-sm text-slate-600">
-                <a
-                  href={target.source_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="line-clamp-2 break-all text-indigo-700"
-                >
-                  {target.source_url}
-                </a>
-              </p>
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-medium text-slate-700">
+                {platformLabel}
+              </span>
             </div>
 
-            <AnalysisActions api={api} target={target} />
-
-            <TargetSwitcher
-              api={api}
-              activeTargetId={target.id}
-              activeTargetName={target.name}
-            />
+            <p className="mt-2 text-sm text-slate-600">
+              <a
+                href={target.source_url}
+                target="_blank"
+                rel="noreferrer"
+                className="line-clamp-2 break-all text-indigo-700"
+              >
+                {target.source_url}
+              </a>
+            </p>
           </div>
 
-          <PlaceGallery
+          <AnalysisActions api={api} target={target} />
+
+          <TargetSwitcher
             api={api}
-            targetId={String(target.id)}
-            targetName={target.name}
-            refreshKey={reviewsVersion}
+            activeTargetId={target.id}
+            activeTargetName={target.name}
           />
         </div>
 
