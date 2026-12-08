@@ -329,7 +329,7 @@ export default function ReviewMediaPanel({
                     )}
 
                     {item.review_text && (
-                      <p className="line-clamp-2 text-xs text-slate-600">
+                      <p className="line-clamp-2 text-xs text-slate-600 dark:text-slate-300">
                         {item.review_text}
                       </p>
                     )}
@@ -347,7 +347,7 @@ export default function ReviewMediaPanel({
                       <div className="space-y-2 pt-1">
                         <label
                           htmlFor={`note-${key}`}
-                          className="block text-xs font-medium text-slate-700"
+                          className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                         >
                           Analyst note
                         </label>
