@@ -18,6 +18,7 @@ from app.repositories.targets import get_target_for_owner
 MAX_CONTEXT_REVIEWS = 200
 MAX_EVIDENCE_REVIEWS = 5
 
+
 class LLMClient(Protocol):
     """Application-facing interface for a language model provider."""
 
@@ -166,7 +167,6 @@ def _build_user_prompt(question: str, reviews: list) -> str:
     )
 
 
-
 def _parse_model_reply(
     raw: str, supplied: list[Review]
 ) -> tuple[str, str, tuple[Review, ...]]:
@@ -216,7 +216,6 @@ def _parse_model_reply(
                 break
 
     return status, answer.strip(), tuple(evidence)
-
 
 
 def _persist_qa_exchange(
