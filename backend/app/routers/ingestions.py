@@ -1,9 +1,12 @@
+import csv
+import io
 import logging
 from collections.abc import Callable
 from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, status
+from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -342,6 +345,80 @@ def get_target_reviews(
             "Something went wrong on our side. Please try again.",
         ) from None
 
+
+def _safe_csv_text(value: str | None) -> str:
+    """Prevent untrusted text from being interpreted as a spreadsheet formula."""
+    if value is None:
+        return ""
+
+    if value.lstrip().startswith(("=", "+", "-", "@")) or value.startswith(
+        ("\t", "\r", "\n")
+    ):
+        return "'" + value
+
+    return value
+
+@router.get("/{target_id}/reviews/export")
+def export_target_reviews(
+    target_id: int,
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_session)],
+) -> Response:
+    """Export all persisted reviews for a target owned by the current user."""
+
+    try:
+        target = get_target_for_owner(session, target_id, owner_id=user.id)
+        if target is None:
+            raise _target_not_found()
+
+        reviews = list_reviews_for_target(session, target.id)
+
+        output = io.StringIO(newline="")
+        writer = csv.writer(output)
+
+        writer.writerow([
+            "review_id",
+            "source_review_id",
+            "source_platform",
+            "reviewer_name",
+            "rating",
+            "text",
+            "review_date",
+            "created_at",
+        ])
+
+        for review in reviews:
+            writer.writerow([
+                review.id,
+                _safe_csv_text(review.source_review_id),
+                _safe_csv_text(review.source_platform),
+                _safe_csv_text(review.reviewer_name),
+                review.rating,
+                _safe_csv_text(review.text),
+                _safe_csv_text(review.review_date),
+                review.created_at.isoformat() if review.created_at else "",
+            ])
+
+        return Response(
+            content=output.getvalue(),
+            media_type="text/csv; charset=utf-8",
+            headers={
+                "Content-Disposition": (
+                    f'attachment; filename="reviewlens-target-{target_id}-reviews.csv"'
+                ),
+                "Cache-Control": "no-store",
+            },
+        )
+
+    except ApiError:
+        raise
+    except SQLAlchemyError:
+        logger.exception("Could not export reviews for target %s", target_id)
+        raise ApiError(
+            status.HTTP_500_INTERNAL_SERVER_ERROR,
+            "unexpected",
+            "Something went wrong on our side. Please try again.",
+        ) from None
 
 class ReviewSummaryRead(BaseModel):
     target_id: int

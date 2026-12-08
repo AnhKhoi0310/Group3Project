@@ -23,6 +23,13 @@ export function listReviews(
   );
 }
 
+/** Download all persisted reviews for the selected AnalysisTarget. */
+export function exportReviews(api: ApiClient, targetId: string): Promise<Blob> {
+  return api.download(
+    `/api/targets/${encodeURIComponent(targetId)}/reviews/export`,
+  );
+}
+
 export interface ReviewSummary {
   target_id: number;
   target_name: string;
