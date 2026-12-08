@@ -1,3 +1,6 @@
+import hashlib
+import json
+
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
@@ -26,6 +29,24 @@ def create_review(
     return review
 
 
+def _review_fingerprint(author, text, rating, date) -> str:
+    """Generate a deterministic identity for reviews without source IDs."""
+
+    def normalize(value):
+        return " ".join(str(value or "").split())
+
+    fields = [
+        normalize(author),
+        normalize(text),
+        float(rating),
+        normalize(date),
+    ]
+
+    payload = json.dumps(fields, ensure_ascii=False)
+
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
 def save_reviews(
     session: Session,
     target_id: int,
@@ -34,40 +55,89 @@ def save_reviews(
     *,
     is_complete_dataset: bool = False,
 ) -> int:
-    """Save or merge usable reviews for an already-authorized target.
+    """Merge reviews and prevent duplicates using source IDs or fingerprints.
 
-    Satisfies S3-009 and S3-010:
-    - Merge newly fetched reviews into the existing dataset.
-    - Refresh source text, rating, and metadata for known reviews.
-    - Fill in missing reviewer media without replacing existing photos.
-    - Preserve reviews absent from partial or throttled responses.
-    - Remove absent reviews only when the dataset is confirmed complete.
+    S3-009: Preserve existing reviews during partial re-ingestion.
+    S3-010: Update existing reviews and maintain the current dataset.
+    S3-011: Prevent duplicate reviews using stable identities or fingerprints.
 
-    Ownership is inherited from target_id. Callers must verify that the
-    authenticated user owns the target before calling this repository.
+    Callers must verify ownership of the target before calling this function.
     """
+
     existing_query = select(Review).where(
         Review.target_id == target_id,
-        Review.source_review_id.is_not(None),
+        Review.source_platform == source_platform,
     )
 
-    existing: dict[str, Review] = {
+    existing_rows = list(session.scalars(existing_query))
+
+    existing = {
         row.source_review_id: row
-        for row in session.scalars(existing_query)
+        for row in existing_rows
         if row.source_review_id is not None
+    }
+
+    fingerprints = {
+        _review_fingerprint(
+            row.reviewer_name,
+            row.text,
+            row.rating,
+            row.review_date,
+        ): row
+        for row in existing_rows
+        if row.source_review_id is None
     }
 
     returned_source_ids: set[str] = set()
     saved = 0
 
     for item in reviews:
-        source_id = item.get("review_id")
+        source_id = item.get("review_id") or None
+
+        fingerprint = _review_fingerprint(
+            item.get("author"),
+            item["text"],
+            item["rating"],
+            item.get("date"),
+        )
 
         if source_id is not None:
             returned_source_ids.add(source_id)
 
             if source_id in existing:
                 _refresh_existing_review(existing[source_id], item)
+                continue
+
+            if fingerprint in fingerprints:
+                review = fingerprints.pop(fingerprint)
+                review.source_review_id = source_id
+                existing[source_id] = review
+                _refresh_existing_review(review, item)
+                continue
+
+        elif fingerprint in fingerprints:
+            _refresh_existing_review(fingerprints[fingerprint], item)
+            continue
+
+        else:
+            matching_review = next(
+                (
+                    row
+                    for row in existing.values()
+                    if _review_fingerprint(
+                        row.reviewer_name,
+                        row.text,
+                        row.rating,
+                        row.review_date,
+                    )
+                    == fingerprint
+                ),
+                None,
+            )
+
+            if matching_review is not None:
+                returned_source_ids.add(matching_review.source_review_id)
+                _refresh_existing_review(matching_review, item)
                 continue
 
         review = Review(
@@ -86,6 +156,8 @@ def save_reviews(
 
         if source_id is not None:
             existing[source_id] = review
+        else:
+            fingerprints[fingerprint] = review
 
         saved += 1
 
@@ -103,20 +175,18 @@ def save_reviews(
 
 
 def _refresh_existing_review(review: Review, item: dict) -> None:
-    """Refresh source fields while preserving existing customer photos."""
+    """Update an existing review using refreshed source data."""
+
+    review.text = item["text"]
+    review.rating = item["rating"]
+
     if item.get("author") is not None:
         review.reviewer_name = item["author"]
 
     if item.get("date") is not None:
         review.review_date = item["date"]
 
-    if item.get("text") is not None:
-        review.text = item["text"]
-
-    if item.get("rating") is not None:
-        review.rating = item["rating"]
-
-    if not review.reviewer_avatar_url and item.get("avatar_url"):
+    if item.get("avatar_url"):
         review.reviewer_avatar_url = item["avatar_url"]
 
     if not review.image_urls and item.get("image_urls"):
@@ -128,6 +198,7 @@ def list_reviews_for_target(
     target_id: int,
 ) -> list[Review]:
     """Return reviews belonging to one already-authorized target."""
+
     query = (
         select(Review)
         .where(Review.target_id == target_id)
@@ -141,10 +212,8 @@ def get_active_reviews_for_target(
     session: Session,
     target_id: int,
 ) -> list[Review]:
-    """Return the active persisted review dataset for an owned target.
+    """Return the active persisted review dataset for an owned target."""
 
-    Shared data boundary used by review listing, summary derivation, and Q&A.
-    """
     return list_reviews_for_target(session, target_id)
 
 
@@ -153,6 +222,7 @@ def summarize_reviews_for_target(
     target_id: int,
 ) -> dict:
     """Compute review count and rating metrics from active persisted rows."""
+
     active_reviews = get_active_reviews_for_target(session, target_id)
 
     ratings = [review.rating for review in active_reviews]

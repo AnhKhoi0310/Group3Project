@@ -125,9 +125,8 @@ def test_recollecting_updates_review_and_fills_in_photos(
     with session_factory() as session:
         rows = session.scalars(select(Review).where(Review.target_id == target["id"]))
         rows = list(rows)
-
     assert len(rows) == 1
-    assert second["reviews_found"] == 1
+    assert second["reviews_found"] == 1  # found again, but not saved twice
     assert (rows[0].text, rows[0].rating) == ("Edited text upstream.", 5)
     assert rows[0].reviewer_avatar_url == AVATAR
     assert rows[0].image_urls == [PHOTO_1, PHOTO_2]
@@ -146,7 +145,6 @@ def test_existing_photos_are_not_replaced(client, fetcher, session_factory):
         row = session.scalars(
             select(Review).where(Review.target_id == target["id"])
         ).one()
-
     assert row.image_urls == [PHOTO_1]
 
 
