@@ -338,7 +338,17 @@ export default function TargetWorkspacePage() {
 
             <p role="status" className="mt-2 text-xs text-slate-600">
               {target.website_status === "found" && target.website_url ? (
-                <>Website found: <a href={target.website_url} target="_blank" rel="noreferrer" className="text-indigo-700 underline">{target.website_url}</a></>
+                <>
+                  Website found:{" "}
+                  <a
+                    href={target.website_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-indigo-700 underline"
+                  >
+                    {target.website_url}
+                  </a>
+                </>
               ) : "Website not found"}
             </p>
             <p className="mt-2 text-sm text-slate-600">
