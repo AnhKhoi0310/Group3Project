@@ -104,14 +104,38 @@ describe("ReviewList", () => {
 
   it("reloads from the backend when asked to refresh", async () => {
     const api = createFakeApi();
-    api.request.mockResolvedValueOnce([]).mockResolvedValueOnce([review(1)]);
+
+    api.request.mockImplementation(async (url: string) => {
+      if (url === "/api/targets/1/reviews") {
+        return [review(1)];
+      }
+
+      if (url === "/api/targets/1") {
+        return {
+          id: 1,
+          name: "Target A",
+          platform: "google",
+          source_url: "https://example.com",
+          created_at: "2025-01-01T00:00:00Z",
+        };
+      }
+
+      return [];
+    });
+
     const { view } = renderList(api);
-    await screen.findByText(/No reviews saved yet/);
+
+    expect(await screen.findByText("Review text 1")).toBeVisible();
 
     view.rerender(<ReviewList api={api} targetId="1" refreshKey={1} />);
 
     expect(await screen.findByText("Review text 1")).toBeVisible();
-    expect(api.request).toHaveBeenCalledTimes(2);
+
+    expect(
+      api.request.mock.calls.filter(
+        ([url]) => url === "/api/targets/1/reviews",
+      ),
+    ).toHaveLength(2);
   });
 
   // S3-016: Pending changes must not affect reviews until Apply is clicked.
@@ -250,18 +274,46 @@ describe("ReviewList", () => {
   it("resets filters when switching to another AnalysisTarget", async () => {
     const api = createFakeApi();
 
-    api.request
-      .mockResolvedValueOnce([
-        review(1, { rating: 5, text: "Target A review" }),
-        review(2, { rating: 2, text: "Another Target A review" }),
-      ])
-      .mockResolvedValueOnce([
-        review(3, {
-          target_id: 2,
-          rating: 1,
-          text: "Target B review",
-        }),
-      ]);
+    api.request.mockImplementation(async (url: string) => {
+      if (url === "/api/targets/1/reviews") {
+        return [
+          review(1, { rating: 5, text: "Target A review" }),
+          review(2, { rating: 2, text: "Another Target A review" }),
+        ];
+      }
+
+      if (url === "/api/targets/2/reviews") {
+        return [
+          review(3, {
+            target_id: 2,
+            rating: 1,
+            text: "Target B review",
+          }),
+        ];
+      }
+
+      if (url === "/api/targets/1") {
+        return {
+          id: 1,
+          name: "Target A",
+          platform: "google",
+          source_url: "https://example.com",
+          created_at: "2025-01-01T00:00:00Z",
+        };
+      }
+
+      if (url === "/api/targets/2") {
+        return {
+          id: 2,
+          name: "Target B",
+          platform: "google",
+          source_url: "https://example.com",
+          created_at: "2025-01-01T00:00:00Z",
+        };
+      }
+
+      return [];
+    });
 
     const { view } = renderList(api);
     await screen.findByText("Showing 2 of 2 reviews");
