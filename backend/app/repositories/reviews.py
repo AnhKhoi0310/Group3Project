@@ -38,7 +38,7 @@ def save_reviews(
 
     Satisfies S3-009 and S3-010:
     - Merge newly fetched reviews into the existing dataset.
-    - Preserve existing review text and rating for known reviews.
+    - Refresh source text, rating, and metadata for known reviews.
     - Fill in missing reviewer media without replacing existing photos.
     - Preserve reviews absent from partial or throttled responses.
     - Remove absent reviews only when the dataset is confirmed complete.
@@ -103,12 +103,18 @@ def save_reviews(
 
 
 def _refresh_existing_review(review: Review, item: dict) -> None:
-    """Fill missing reviewer metadata without replacing existing review data."""
+    """Refresh source fields while preserving existing customer photos."""
     if item.get("author") is not None:
         review.reviewer_name = item["author"]
 
     if item.get("date") is not None:
         review.review_date = item["date"]
+
+    if item.get("text") is not None:
+        review.text = item["text"]
+
+    if item.get("rating") is not None:
+        review.rating = item["rating"]
 
     if not review.reviewer_avatar_url and item.get("avatar_url"):
         review.reviewer_avatar_url = item["avatar_url"]
@@ -158,7 +164,9 @@ def summarize_reviews_for_target(
         bucket = max(1, min(5, round(rating)))
         distribution[bucket] += 1
 
-    average_rating = round(sum(ratings) / review_count, 1) if review_count > 0 else None
+    average_rating = (
+        round(sum(ratings) / review_count, 1) if review_count > 0 else None
+    )
 
     return {
         "review_count": review_count,
