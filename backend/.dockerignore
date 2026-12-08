@@ -1,11 +1,7 @@
-.env*
+.env
 .venv/
 secrets/
 tests/
 __pycache__/
-*.pyc
-*.pyo
-node_modules/
-.git/
 .pytest_cache/
 .ruff_cache/
