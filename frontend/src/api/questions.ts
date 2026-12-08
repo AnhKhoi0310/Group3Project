@@ -55,13 +55,14 @@ export function askQuestion(
   api: ApiClient,
   targetId: string,
   question: string,
+  useWebsiteContext = false,
 ): Promise<QuestionAnswer> {
   return api.request<QuestionAnswer>(
     `/api/targets/${encodeURIComponent(targetId)}/questions`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify({ question, use_website_context: useWebsiteContext }),
     },
   );
 }
